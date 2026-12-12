@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>烟火地图 · 城市商业洞察</title>
+<link rel="stylesheet" href="style.css">
+</head><body>
+<header>
+  <div class="wordmark"><svg viewBox="0 0 42 46" width="38" height="42" aria-hidden="true"><path fill="#008863" d="M19 45C15 40 2 33 2 22 2 14 9 8 12 7c-1 4 0 7 2 8C18 11 21 5 20 0 31 6 39 14 39 23c0 10-11 17-17 22q-1.5 1.5-3 0"/><path fill="white" d="M20 35c-8-4-11-9-7-16l3 4c4-4 6-7 6-11 10 10 9 16-2 23"/><circle cx="21" cy="27" r="4.2" fill="#008863"/></svg>烟火地图</div>
+  <button id="city"><i data-i="pin"></i><span>成都市</span><i data-i="down"></i></button>
+  <nav><button class="current" id="explore"><i data-i="map"></i>地图探索</button><button id="ranking"><i data-i="chart"></i>商圈排行</button><button id="data"><i data-i="database"></i>数据管理</button></nav>
+  <div class="right"><button id="help" aria-label="指标说明"><i data-i="help"></i><span>指标说明</span></button><button id="export" class="primary" aria-label="导出数据"><i data-i="download"></i><span>导出数据</span></button></div>
+</header>
+<main>
+  <div id="amap" style="position:absolute;inset:0;visibility:hidden"></div>
+  <canvas style="position:relative" id="map" aria-label="交互地图。拖动平移，滚轮缩放，点击查看周边 500 米统计" tabindex="0"></canvas>
+  <div id="modes" class="card">
+    <button data-mode="fire" class="on"><i data-i="flame"></i>烟火气</button>
+    <button data-mode="hub"><i data-i="shop"></i>商圈分布</button>
+    <button data-mode="price"><i data-i="cup"></i>消费水平</button>
+    <button data-mode="point"><i data-i="dots"></i>门店点位</button>
+  </div>
+  <div id="tools" class="card"><button id="search" title="搜索地点" aria-label="搜索地点"><i data-i="search"></i></button><button id="box" title="框选区域" aria-label="框选区域"><i data-i="box"></i><span>框选区域</span></button></div>
+  <aside class="card" id="panel">
+    <section id="summary">
+      <div class="row"><h2 id="title">区域概览</h2><span id="source"></span><button title="收起面板" aria-label="收起面板" id="hide"><i data-i="panel"></i></button></div>
+      <div id="bounds"></div><div class="metrics"></div>
+      <button class="density" id="density"></button>
+    </section>
+    <section id="select">
+      <div class="row"><h2>品牌筛选</h2><button id="all">全选</button><b class="line"></b><button id="none">清空</button></div>
+      <div id="categories"><button class="on">全部</button><button>茶饮</button><button>咖啡</button><button>小吃</button></div>
+      <div id="brands"></div>
+    </section>
+    <footer><span id="selected"></span><button id="reset"><i data-i="reset"></i>重置筛选</button></footer>
+  </aside>
+  <button class="card" hidden id="show" title="展开面板"><i data-i="panel"></i>区域概览</button>
+  <div class="controls">
+    <button id="layers" title="切换底图" class="card" aria-label="切换底图"><i data-i="layers"></i></button>
+    <button id="fit" title="回到分析区域" class="card" aria-label="回到分析区域"><i data-i="target"></i></button>
+    <div class="card"><button id="plus" aria-label="放大"><i data-i="plus"></i></button><button id="minus" aria-label="缩小"><i data-i="minus"></i></button></div>
+  </div>
+  <div class="card" id="legend"></div><div id="scale"></div><div id="credit"></div>
+  <div class="card" hidden id="tip"></div><div id="notice" role="status" hidden></div>
+</main>
+<dialog id="dialog"><div class="row"><h2></h2><button class="close" aria-label="关闭"><i data-i="x"></i></button></div><div id="content"></div></dialog>
+<script src="model.js"></script><script src="base.js"></script><script src="map.js"></script><script src="app.js"></script>
+<script src="data.js"></script></body></html>
