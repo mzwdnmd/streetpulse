@@ -153,7 +153,7 @@ $('#search').onclick=()=>{
    $('#hits').innerHTML=btn('findOther','查找全国城市或区县','pin')+(list.map((p,i)=>btn('result'+i,esc(p.name||p.label),'pin')).join('')||'<p>当前样本未匹配到地点。</p>');
    $('#findOther').onclick=()=>CityUI.picker(t);
    $$('#hits button:not(#findOther)').forEach((b,i)=>b.onclick=()=>locate(list[i]));
- };input.oninput();input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)($('#hits button:not(#findOther)')||$('#findOther'))?.click()};
+ };input.oninput();input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();($('#hits button:not(#findOther)')||$('#findOther'))?.click()}};
 };
 $('#help').onclick=$('#density').onclick=()=>{
  show('指标说明','<h3>烟火气密度</h3><p>当前选中的蜜雪冰城、正新鸡排共 '+S.stats.hot+' 家，除以分析面积 '+S.area.toFixed(2)+' km²。'+(S.box?'使用手动框选范围。':S.demo?'使用成都示例矩形。':S.osm?'使用查询矩形。':'使用全部样本外接矩形向四边各扩 250 米。')+'平移或缩放不会改变该范围。热力图用高斯核平滑，带宽约 300 米（6–175 像素），颜色按当前视野峰值归一化。跨区比较请使用同面积框选密度，避免比较热力图颜色。</p><h3>商圈识别</h3><p>每个约 83 米网格取首个门店作候选中心。半径 500 米内至少 5 家、2 个品牌，按门店数加烟火气样本数排序，同分优先品牌多者。中心相距不足 1 公里只保留优先者。它们是候选热点，边缘和漏收录会影响结果。</p><h3>茶咖消费结构</h3><p>选中 '+S.stats.n+' 家茶咖门店，每店等权。优先采用导入的单杯参考价，其余使用可调品牌假设价。正新鸡排不参与均价。地图按约 650 米网格汇总。</p>'+bands(S.stats)+'<div class="note">结果仅描述样本供给。折扣、客流、消费频次与非连锁店均未计入，无法据此推算居民收入、实际客单价或销售额。</div>'+btn('edit','调整品牌参考价','cup'));

@@ -32,16 +32,19 @@ function manage(){
 $('#dialog').addEventListener('close',()=>{$$('#dialog input[type=password]').forEach(i=>i.value='')});
 $('#data').onclick=manage;
 function importForm(){
- show('导入门店','<p>选择 UTF-8 CSV 或 GeoJSON 点图层。识别 15 个品牌，最多 30,000 行。必填品牌或门店名称、经度、纬度。可选单杯参考价。</p>'+btn('sample','下载 CSV 示例模板','download')+'<h3>原始坐标系</h3><select id="crs"><option value="WGS84">WGS84 · GPS / OSM / 标准 GeoJSON</option><option value="GCJ-02">GCJ-02 · 高德地图</option></select><h3>选择文件</h3><input id="file" type="file" accept=".csv,.json,.geojson"><p>字段名支持 brand、name、lng、lat、price 及中文列名。忽略未知品牌、坐标错误行，按品牌和五位小数坐标去重。默认加载在线底图，底图服务会收到当前区域的瓦片请求。</p><p id="error" role="alert"></p>');
+ show('导入门店','<p>选择 UTF-8 CSV 或 GeoJSON 点图层。识别 15 个品牌，最多 30,000 行。必填品牌或门店名称、经度、纬度。可选单杯参考价。</p>'+btn('sample','下载 CSV 示例模板','download')+'<h3>原始坐标系（文件未标注时使用）</h3><select id="crs"><option value="WGS84">WGS84 · GPS / OSM / 标准 GeoJSON</option><option value="GCJ-02">GCJ-02 · 高德地图</option></select><h3>选择文件</h3><input id="file" type="file" accept=".csv,.json,.geojson"><p>字段名支持 brand、name、lng、lat、price 及中文列名。忽略未知品牌、坐标错误行，按品牌和五位小数坐标去重。默认加载在线底图，底图服务会收到当前区域的瓦片请求。</p><p id="error" role="alert"></p>');
  $('#sample').onclick=()=>download('门店模板.csv',csv([['brand','name','lng','lat','price','crs'],...M.demo().slice(0,5).concat(M.demo().slice(10,28)).map(p=>[M.brands[p.id].name,p.name,p.lng,p.lat,M.price(p),'WGS84'])]));
  $('#file').onchange=async e=>{
    const f=e.target.files[0];if(!f)return;
    try{
      if(f.size>15*1024**2)throw Error('文件超过 15 MB，请分区导入');
      const t=await f.text();if(!e.target.isConnected||!$('#dialog').open)return;
-     const crs=$('#crs').value;
-     if((crs==='WGS84'&&/[,\s]"?GCJ-02"?(?=,|\s|$)/i.test(t))||(crs==='GCJ-02'&&/[,\s]"?WGS84"?(?=,|\s|$)/i.test(t)))throw Error('文件标注与所选坐标系不符，请重新选择。');
-     accept(M.parse(t),/示例店|模拟数据|模拟导入/.test(t)?'模拟导入':'本地导入',crs,'导入区域');
+     const gcj=/[,\s]"?GCJ-02"?(?=,|\s|$)/i.test(t),gps=/[,\s]"?WGS84"?(?=,|\s|$)/i.test(t);
+     if(gcj&&gps)throw Error('发现多种坐标系，请拆分文件后分别导入。');
+     const crs=gcj?'GCJ-02':gps?'WGS84':$('#crs').value;
+     const result=M.parse(t);
+     const place=S.place&&result.points.some(p=>M.distance(Places.convert(p,crs,'WGS84'),S.place)<(S.place.city?4:12))?S.place:null;
+     accept(result,/示例店|模拟数据|模拟导入/.test(t)?'模拟导入':'本地导入',crs,place?.name||'导入区域',(gcj||gps?'已识别文件坐标系 ':'所选坐标系 ')+crs+'。',null,place);
    }catch(err){$('#error').textContent=err.message;e.target.value=''}
  };
 }

@@ -45,7 +45,7 @@ const CityUI=(()=>{
      hits.scrollTop=0;
    };
    box.onclick=e=>{const b=e.target.closest('[data-place]');if(b)onPick(byCode.get(b.dataset.place))};
-   q.oninput=search;q.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&q.value.trim())hits.querySelector('button')?.click()};
+   q.oninput=search;q.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&q.value.trim()){e.preventDefault();e.stopPropagation();hits.querySelector('button')?.click()}};
    search();if(!mobile())q.focus();
  }
  function start(){
