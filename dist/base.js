@@ -89,20 +89,66 @@ const Base=(()=>{
  }
  const tiles=new Map();
  function online(ctx,world,zoom,W,H,redraw){
-   const z=Math.floor(zoom),size=256*2**(zoom-z),x0=world[0]/size-W/2/size,y0=world[1]/size-H/2/size;
-   let ok=0;
+   const z=Math.floor(zoom),size=256*2**(zoom-z),x0=(world[0]-W/2)/size,y0=(world[1]-H/2)/size;
+   let ok=0,failed=0,total=0;
    for(let x=Math.floor(x0);x<x0+W/size;x++)for(let y=Math.floor(y0);y<y0+H/size;y++){
      if(x<0||y<0||x>=2**z||y>=2**z)continue;
      const key=z+'/'+x+'/'+y;
-     if(!tiles.has(key)){
-       const img=new Image();tiles.set(key,img);img.onload=redraw;
+     let item=tiles.get(key);
+     if(!item){
+       const img=new Image();item={img,failed:false};tiles.set(key,item);
+       const timer=setTimeout(()=>{item.failed=true;redraw()},7000);
+       img.onload=()=>{clearTimeout(timer);item.failed=false;redraw()};
+       img.onerror=()=>{clearTimeout(timer);item.failed=true;redraw()};
        img.src='https://tile.openstreetmap.org/'+key+'.png';
-       if(tiles.size>240)tiles.delete(tiles.keys().next().value);
+       if(tiles.size>280)tiles.delete(tiles.keys().next().value);
      }
-     const img=tiles.get(key);
-     if(img.naturalWidth){ctx.drawImage(img,(x-x0)*size,(y-y0)*size,size+.4,size+.4);ok++}
+     total++;
+     if(item.img.naturalWidth){ctx.drawImage(item.img,(x-x0)*size,(y-y0)*size,size+.45,size+.45);ok++}
+     else if(item.failed)failed++;
    }
-   return ok;
+   return {ok,failed,total};
  }
- return {sketch,online};
+ function retry(){for(const [k,t] of tiles)if(t.failed)tiles.delete(k)}
+ // Isolate the optional WebGL renderer from all POIs, forms and keys.
+ let frame,state,timeout,lastView;
+ function resetVector(){
+   clearTimeout(timeout);frame?.remove();frame=null;state=null;lastView=null;
+ }
+ function vector(center,zoom,redraw){
+   if(!frame){
+     frame=document.createElement('iframe');
+     frame.id='vectorBase';frame.title='OpenFreeMap';frame.setAttribute('sandbox','allow-scripts');frame.tabIndex=-1;
+     state='loading';
+     const finish=v=>{clearTimeout(timeout);state=v;redraw()};
+     timeout=setTimeout(()=>finish('failed'),16000);
+     const handler=e=>{
+       if(e.source!==frame?.contentWindow)return;
+       if(e.data==='init'){lastView=null;redraw()}
+       if(e.data==='loaded'||e.data==='failed'){finish(e.data);window.removeEventListener('message',handler)}
+     };
+     window.addEventListener('message',handler);
+     frame.srcdoc=`<!doctype html><html><head><meta charset="utf-8"><style>html,body,#m{width:100%;height:100%;margin:0;overflow:hidden}canvas{position:absolute;top:0;left:0}</style></head><body><div id="m"></div>
+       <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.2/dist/maplibre-gl.js"><\/script>
+       <script>
+       let map;
+       window.onmessage=e=>{
+         if(e.source!==parent||!Array.isArray(e.data))return;
+         const [lng,lat,zoom]=e.data;
+         try{
+           if(map){map.resize();map.jumpTo({center:[lng,lat],zoom});return}
+           map=new maplibregl.Map({container:'m',style:'https://tiles.openfreemap.org/styles/liberty',center:[lng,lat],zoom,interactive:false,attributionControl:false,fadeDuration:0});
+           map.once('load',()=>parent.postMessage('loaded','*'));
+         }catch{parent.postMessage('failed','*')}
+       };
+       parent.postMessage('init','*');
+       <\/script></body></html>`;
+     document.querySelector('main').prepend(frame);
+   }
+   const view=[center.lng,center.lat,zoom-1];
+   if(String(view)!==lastView){frame.contentWindow.postMessage(view,'*');lastView=String(view)}
+   return state;
+ }
+ function displayVector(show){if(frame)frame.style.visibility=show?'visible':'hidden'}
+ return {sketch,online,retry,vector,displayVector,resetVector};
 })();

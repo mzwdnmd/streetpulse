@@ -43,10 +43,17 @@ function toggleBox(on){
 $('#box').onclick=()=>toggleBox(!S.selecting);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){clearTip();toggleBox(false)}});
 const ids=()=>new Set(M.brands.map(b=>b.id));
-function loadData(points,src='模拟数据',crs='WGS84',city='成都市',bounds){
+function loadData(points,src='模拟数据',crs='WGS84',city='成都市',bounds,place=null){
+ S.place=place;S.browse=src==='待查门店';
  S.demo=src==='模拟数据';S.points=points;S.source=src;S.osm=src==='OSM 样本';S.crs=crs;S.city=city;
  S.brand=ids();S.box=null;S.category='全部';
- S.base=S.demo?'sketch':crs==='GCJ-02'?(window.amapReady?'amap':'grid'):S.osm?'osm':'grid';
+ S.base=S.demo?'sketch':window.amapReady&&(crs==='GCJ-02'||S.browse)?'amap':'osm';
+ if(S.demo||!place)try{history.replaceState(null,'',location.pathname+location.search)}catch{}
+ else if(place)try{history.replaceState(null,'','#city='+place.code)}catch{}
+ $('#cityPrompt').hidden=!S.browse;$('#panel').classList.toggle('browse',S.browse);
+ $('#placeTitle').textContent=place?CityUI.regionLabel(place):city;
+ $('#city').title=(place?CityUI.regionLabel(place):city)+' · 切换城市';
+ $('#show').lastChild.textContent=S.browse?'查询门店':'区域概览';
  const [w,s,e,n]=M.extent(points),p=M.offset({lng:w,lat:s},-.25,-.25),q=M.offset({lng:e,lat:n},.25,.25);
  S.bounds=bounds||(S.demo?M.demoBox:[p.lng,p.lat,q.lng,q.lat]);
  $('#city span').textContent=city;$('#source').textContent=src;$('#source').classList.toggle('real',!src.includes('模拟'));
@@ -63,7 +70,7 @@ function refresh(){
  });
  S.area=M.area(S.box||S.bounds);
  const m=S.stats;
- $('#title').textContent=S.box?'框选区域':'区域概览';
+ $('#title').textContent=S.box?'框选区域':S.browse?'城市浏览':'区域概览';
  $('#bounds').innerHTML=S.box?S.area.toFixed(2)+' km² <button id="clearBox">取消范围</button>':'';
  if(S.box)$('#clearBox').onclick=()=>{S.box=null;refresh()};
  $('.metrics').innerHTML=['门店总数','识别商圈','茶咖均价'].map((t,i)=>'<div><small>'+t+'</small><strong>'+[m.total,S.hubs.length,money(m.avg).replace('¥','<span>¥</span>')][i]+'</strong></div>').join('');
@@ -95,6 +102,10 @@ $('#none').onclick=()=>{category().forEach(b=>S.brand.delete(b.id));refresh()};
 $('#reset').onclick=()=>{S.box=null;S.category='全部';S.brand=ids();$('#brands').scrollTop=0;toggleBox(false);refresh();MapView.fit()};
 function legend(){
  const m=S.stats;
+ if(S.browse){
+   $('#legend').innerHTML='<b>'+esc(S.city)+'</b><small>暂无门店数据</small><button id="lookupHere">查询门店</button>';
+   $('#lookupHere').onclick=manage;return;
+ }
  $('#legend').innerHTML=!m.total?'没有选中门店，请调整范围或品牌':({
  fire:m.hot?'<b>烟火气密度</b><small>低</small><em></em><small>高</small>':'请选择蜜雪冰城或正新鸡排',
  hub:S.hubs.length?'<b>商圈分布</b> 识别 '+S.hubs.length+' 处 · 半径 500 m':'没有符合条件的商圈',
@@ -109,6 +120,7 @@ function bands(m){
  return !m.n?'<p>无茶咖样本</p>':'<div class="band">'+m.bands.map((n,i)=>'<span style="background:'+['#1aa881','#ee952d','#975bd5'][i]+';width:'+(100*n/m.n)+'%"></span>').join('')+'</div><small>低于 12 元 / 12 至不足 20 元 / 20 元起</small><p>'+m.bands.map(n=>n+' 家').join('　·　')+'</p>';
 }
 function inspect(p,q={}){
+ if(S.browse){notify('当前位置 '+p.lng.toFixed(5)+', '+p.lat.toFixed(5)+' · 点击“查询门店”获取数据');return}
  if(mobile())panel(false);
  S.focus={...p,cell:!!q.items||!!q.shop};MapView.schedule();
  const [x,y]=MapView.project(p),t=$('#tip'),m=M.stats(q.items||S.shown.filter(a=>M.distance(p,a)<=.5));
@@ -123,6 +135,7 @@ function inspect(p,q={}){
 }
 function locate(p){close();if(mobile())panel(false);MapView.go(p,15);inspect(p)}
 $('#ranking').onclick=()=>{
+ if(S.browse)return manage();
  show('商圈排行','<p>'+S.source+' · 500 米内门店数 + 蜜雪、正新门店数。点击查看对应位置。</p><select id="sort"><option value="score">按商圈得分</option><option value="hot">按烟火气样本数</option><option value="avg">按茶咖参考均价</option></select><div id="ranks"></div>');
  function render(){
    const k=$('#sort').value,rows=[...S.hubs].sort((a,b)=>b[k]-a[k]);
@@ -132,13 +145,15 @@ $('#ranking').onclick=()=>{
  $('#sort').onchange=render;render();
 };
 $('#search').onclick=()=>{
+ if(S.browse)return CityUI.picker();
  show('搜索地点','<input id="q" placeholder="搜索当前数据中的商圈或门店" autocomplete="off"><div id="hits"></div>');
  const input=$('#q');input.focus();
  input.oninput=()=>{
    const t=input.value.trim().toLowerCase(),list=[...(S.demo?M.centers:S.hubs),...S.shown].filter(p=>(p.name||p.label).toLowerCase().includes(t)).slice(0,15);
-   $('#hits').innerHTML=list.map((p,i)=>btn('result'+i,esc(p.name||p.label),'pin')).join('')||'<p>未匹配到地点。可在数据管理中更换区域。</p>';
-   $$('#hits button').forEach((b,i)=>b.onclick=()=>locate(list[i]));
- };input.oninput();input.onkeydown=e=>{if(e.key==='Enter')$('#hits button')?.click()};
+   $('#hits').innerHTML=btn('findOther','查找全国城市或区县','pin')+(list.map((p,i)=>btn('result'+i,esc(p.name||p.label),'pin')).join('')||'<p>当前样本未匹配到地点。</p>');
+   $('#findOther').onclick=()=>CityUI.picker(t);
+   $$('#hits button:not(#findOther)').forEach((b,i)=>b.onclick=()=>locate(list[i]));
+ };input.oninput();input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)($('#hits button:not(#findOther)')||$('#findOther'))?.click()};
 };
 $('#help').onclick=$('#density').onclick=()=>{
  show('指标说明','<h3>烟火气密度</h3><p>当前选中的蜜雪冰城、正新鸡排共 '+S.stats.hot+' 家，除以分析面积 '+S.area.toFixed(2)+' km²。'+(S.box?'使用手动框选范围。':S.demo?'使用成都示例矩形。':S.osm?'使用查询矩形。':'使用全部样本外接矩形向四边各扩 250 米。')+'平移或缩放不会改变该范围。热力图用高斯核平滑，带宽约 300 米（6–175 像素），颜色按当前视野峰值归一化。跨区比较请使用同面积框选密度，避免比较热力图颜色。</p><h3>商圈识别</h3><p>每个约 83 米网格取首个门店作候选中心。半径 500 米内至少 5 家、2 个品牌，按门店数加烟火气样本数排序，同分优先品牌多者。中心相距不足 1 公里只保留优先者。它们是候选热点，边缘和漏收录会影响结果。</p><h3>茶咖消费结构</h3><p>选中 '+S.stats.n+' 家茶咖门店，每店等权。优先采用导入的单杯参考价，其余使用可调品牌假设价。正新鸡排不参与均价。地图按约 650 米网格汇总。</p>'+bands(S.stats)+'<div class="note">结果仅描述样本供给。折扣、客流、消费频次与非连锁店均未计入，无法据此推算居民收入、实际客单价或销售额。</div>'+btn('edit','调整品牌参考价','cup'));

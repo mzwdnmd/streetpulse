@@ -59,3 +59,44 @@ input:not([type=checkbox]),select{border:1px solid #dbe3df;border-radius:8px;pad
 @media(max-width:800px){#amap .amap-logo{left:10px!important;bottom:76px!important}#amap .amap-copyright{left:10px!important;bottom:99px!important}}
 @media(max-height:580px){aside{overflow:auto}#select{min-height:260px}.controls{bottom:19px;gap:4px}.controls button{height:34px}#legend{bottom:18px}}
 
+
+/* National place picker and basemap controls */
+#city span{max-width:7em;overflow:hidden;text-overflow:ellipsis}
+#cityPicker{display:flex;flex-direction:column;gap:12px;min-height:240px;max-height:calc(84dvh - 125px)}
+#cityPicker h3{font-size:15px;margin:12px 0 8px}#cityPicker h3:first-child{margin-top:0}
+.findCity{display:flex;align-items:center;border-radius:10px;border:1px solid #d6e0db;padding:0 12px;flex:none;color:var(--muted)}
+.findCity:focus-within{border-color:var(--green);box-shadow:0 0 0 2px #0088611c}
+#cityPicker input#cityQuery{border:0;outline:0;padding:11px 9px;color:var(--ink)}
+#browseCity,#placeHits{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-right:3px}
+.placeGrid{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:8px}
+#provinceCities{margin-top:12px}
+.placeBtn{border-radius:8px;padding:8px 13px;background:#f2f5f4;color:#385147;min-width:65px}
+.placeBtn:hover,.placeBtn.chosen,#placeHits button:hover{background:#dcf5eb;color:#007451}
+#placeHits button{display:flex;width:100%;justify-content:space-between;gap:8px;border-bottom:1px solid #ebf0ed;white-space:normal;text-align:left;padding:12px 7px}
+#placeHits button small{text-align:right}
+#changeRegion,#lookupHere,#cityPrompt div button{color:var(--green);font-weight:600}
+#cityPrompt{font-size:14px;padding-top:15px}#cityPrompt strong{font-size:18px}
+#cityPrompt p{margin:7px 0 14px;line-height:1.7;color:var(--muted)}
+#cityPrompt .primary{width:100%}#cityPrompt div{display:flex;gap:10px;margin-top:10px}
+#cityPrompt div button{border-radius:8px;background:var(--wash);flex:1;padding:9px 4px}
+#backDemo{margin-top:16px;color:var(--muted)}
+.browse #summary .metrics,.browse #density{display:none}
+.browse .brand small{visibility:hidden}
+#tileStatus{top:85px;left:var(--mid);transform:translateX(-50%);padding:8px 14px;font-size:13px;z-index:1;color:#1a574a}
+#vectorBase{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none;background:#e5ecea}
+@media(max-width:1160px){#city span{max-width:5em}}
+@media(max-width:1000px){
+ #city{display:inline-flex;margin-left:10px;padding-left:10px;font-size:14px;gap:3px}
+ #city span{max-width:4em}#city i:first-child{display:none}
+ nav{gap:14px;left:55%}
+}
+@media(max-width:800px){nav{margin:auto}#city{margin-right:8px}#tileStatus{top:124px}.placeBtn{font-size:14px;padding:7px 10px;min-width:60px}}
+@media(max-width:590px){
+ #explore{display:none}.wordmark{font-size:0;gap:0}#city{margin:0 5px;border:none;padding:0}#city span{max-width:5em}
+ nav{gap:10px}nav button{font-size:13px}
+ .form:has(#region){flex-wrap:nowrap}#cityPicker>small{font-size:12px}
+ #legend{max-width:96vw;overflow:auto}
+ #credit{font-size:11px;max-width:76vw;text-align:right}
+}
+@media(max-width:399px){#city span{max-width:4em}.wordmark svg{width:22px}header{padding:0 7px}.right{gap:5px}}
+@media(max-width:350px){#help{display:none}#city span{max-width:3.5em}}

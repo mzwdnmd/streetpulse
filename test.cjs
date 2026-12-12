@@ -52,3 +52,24 @@ test('本地代理限制品牌、页码和来源，不回传 Web 服务密钥和
    assert.equal(calls[1].searchParams.get('jscode'),'mock_code_only');
  }finally{server.close()}
 });
+
+const P=require('./dist/places.js');
+test('全国检索、编码、区县归属和同名地名',()=>{
+ assert.equal(P.provinces.size,34);
+ assert.equal(P.byCode.size,P.all.length);
+ assert(P.top.length>=370&&P.all.length>3100);
+ for(const p of P.all)assert(p.lng>70&&p.lng<140&&p.lat>10&&p.lat<56);
+ for(const [q,code] of [['成都','510100'],['Chengdu','510100'],['cq','500000'],['beijing','110000'],['成华区','510108'],['510108','510108'],['长沙','430100'],['杭州','330100'],['深圳','440300'],['乌鲁木齐','650100']])
+    assert.equal(P.search(q)[0].code,code);
+ assert.equal(P.byCode.get('510108').city.name,'成都市');
+ assert.equal(P.byCode.get('110105').city.name,'北京市');
+ assert(P.search('朝阳区').length>=2);
+});
+test('跨底图显示近似配准，输入坐标保持不变',()=>{
+ for(const name of ['成都市','北京市','上海市','西安市','深圳市']){
+   const city=P.search(name)[0],copy={...city},gcj=P.convert(city,'WGS84','GCJ-02');
+   assert(M.distance(city,gcj)>.05);
+   assert(M.distance(city,P.convert(gcj,'GCJ-02','WGS84'))<.03);
+   assert.deepEqual(city,copy);
+ }
+});

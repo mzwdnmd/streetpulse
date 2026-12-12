@@ -4,8 +4,10 @@ const M=Model,S={mode:'fire',base:'sketch',demo:true,box:null,selecting:false,po
 const MapView=(()=>{
  const canvas=$('#map'),ctx=canvas.getContext('2d'),D=Math.PI/180;
  let W,H,center={lng:104.072,lat:30.656},zoom=13,world,unit,pending,drag,targets=[],auto=true;
- const pixels=(p,z=zoom)=>{const size=256*2**z;return [(p.lng+180)/360*size,(1-Math.asinh(Math.tan(p.lat*D))/Math.PI)/2*size]};
- const geo=(x,y)=>{const size=256*2**zoom;return {lng:x/size*360-180,lat:Math.atan(Math.sinh(Math.PI*(1-2*y/size)))/D}};
+ const displayCRS=()=>S.base==='amap'?'GCJ-02':S.base==='grid'?S.crs:'WGS84';
+ const display=p=>Places.convert(p,S.crs,displayCRS());
+ const pixels=(p,z=zoom)=>{p=display(p);const size=256*2**z;return [(p.lng+180)/360*size,(1-Math.asinh(Math.tan(p.lat*D))/Math.PI)/2*size]};
+ const geo=(x,y)=>{const size=256*2**zoom;return Places.convert({lng:x/size*360-180,lat:Math.atan(Math.sinh(Math.PI*(1-2*y/size)))/D},displayCRS(),S.crs)};
  const project=p=>{const [x,y]=pixels(p);return [x-world[0]+W/2,y-world[1]+H/2]};
  const unproject=(x,y)=>geo(world[0]+x-W/2,world[1]+y-H/2);
  const left=()=>$('#panel').hidden||W<=800?0:$('#panel').getBoundingClientRect().right;
@@ -79,20 +81,65 @@ const MapView=(()=>{
      const y=project({lat:a,lng:center.lng})[1];ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();ctx.fillText(a.toFixed(4)+'°',W-75,y-4)
    }
  }
+ function setBase(type){
+   if(type==='osm')Base.retry();
+   if(type==='vector')Base.resetVector();
+   S.base=type;update();
+ }
+ function anchors(){
+   const labels=[],active=S.place;
+   const order=active?[active,...Places.top,...Places.all.filter(p=>p.city)]:Places.top;
+   for(const p of order){
+     if(p.city&&zoom<9&&p!==active)continue;
+     const at=Places.convert(p,'WGS84',S.crs),[x,y]=project(at);
+     if(x<0||y<0||x>W||y>H||labels.some(q=>Math.abs(x-q[0])<105&&Math.abs(y-q[1])<34))continue;
+     labels.push([x,y]);ctx.save();ctx.font=p===active?'bold 17px sans-serif':'14px sans-serif';ctx.textAlign='center';
+     ctx.lineWidth=4;ctx.strokeStyle='#fff';ctx.strokeText(p.name,x,y-10);
+     ctx.fillStyle=p===active?'#008861':'#4a6d63';ctx.fillText(p.name,x,y-10);
+     circle(x,y,p===active?5:3,ctx.fillStyle,'#fff');ctx.restore();
+   }
+ }
+ function status(label,action){
+   const el=$('#tileStatus');el.hidden=!label;
+   if(el.textContent!==label)el.textContent=label;
+   el.onclick=action||(()=>$('#layers').click());
+ }
  function draw(){
    targets=[];ctx.save();
-   let credit='成都示意底图 · 模拟点位';
+   let credit='',busy='',action;
+   Base.displayVector(S.base==='vector');
    $('#amap').style.visibility=S.base==='amap'?'visible':'hidden';
-   if(S.base==='amap'){
+   if(S.base==='amap'&&window.amapReady){
      ctx.clearRect(0,0,W,H);credit='GCJ-02 · 高德地图';
-     const loc=[center.lng,center.lat];
-     if(window.amapReady)window.amapReady.setZoomAndCenter(zoom,loc,true);
-   }else if(S.base==='sketch')Base.sketch(ctx,project,unit,W,H);
-   else{
+     const p=display(center);
+     try{window.amapReady.setZoomAndCenter(zoom,[p.lng,p.lat],true)}
+     catch{setBase('osm');ctx.restore();return}
+   }else if(S.base==='sketch'){
+     Base.sketch(ctx,project,unit,W,H);credit='成都示意底图 · 模拟点位';
+   }else if(S.base==='vector'){
+     const state=Base.vector(display(center),zoom,schedule);
+     credit='<a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a>';
+     if(state==='loaded')ctx.clearRect(0,0,W,H);
+     else{
+       grid();anchors();
+       busy=state==='failed'?'底图不可用 · 点击重试':'正在加载矢量底图…';
+       if(state==='failed')action=()=>setBase('osm');
+     }
+   }else{
      grid();credit=S.crs+' 坐标网格';
-     if(S.base==='osm'){const ok=Base.online(ctx,world,zoom,W,H,schedule);if(!ok)credit+=' · 底图未加载';else credit=''}
+     if(S.base==='osm'){
+       const {ok,failed,total}=Base.online(ctx,world,zoom,W,H,schedule);
+       if(!ok)anchors();
+       credit=ok?'':'地名定位';
+       if(total>0&&failed===total){
+         setBase('vector');ctx.restore();return;
+       }
+       if(failed){busy='部分底图未加载 · 重试';action=()=>setBase('osm')}
+       else if(ok<total)busy='正在加载街道图…';
+     }else anchors();
    }
-   const osm=S.base==='osm'||S.osm;
+   status(busy,action);
+   const osm=S.base==='osm'||S.base==='vector'||S.osm;
    const attr=credit+(osm?' <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>':'');
    if($('#credit').innerHTML!==attr)$('#credit').innerHTML=attr;
    if(S.mode==='fire')heat(S.shown.filter(M.fire));
@@ -187,5 +234,5 @@ const MapView=(()=>{
  canvas.onwheel=e=>{e.preventDefault();scale(Math.max(-.6,Math.min(.6,-e.deltaY*.003)),...pos(e))};
  canvas.onkeydown=e=>{const dir={ArrowLeft:[-90,0],ArrowRight:[90,0],ArrowDown:[0,90],ArrowUp:[0,-90]}[e.key];if(dir){clearTip();center=geo(world[0]+dir[0],world[1]+dir[1]);auto=false;update()}if(e.key==='+'||e.key==='-')scale(e.key==='+'?1:-1)};
  $('#fit').onclick=fit;$('#plus').onclick=()=>scale(.5);$('#minus').onclick=()=>scale(-.5);
- return {fit,resize,go,schedule,project,center:()=>unproject((W+left())/2,H/2),left};
+ return {fit,resize,go,setBase,schedule,project,center:()=>unproject((W+left())/2,H/2),left};
 })();
