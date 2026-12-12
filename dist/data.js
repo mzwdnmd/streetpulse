@@ -12,15 +12,15 @@ $('#export').onclick=()=>{
  if(S.browse)return manage();
  show('导出数据','<p>'+S.source+' · '+S.shown.length+' 家门店 · '+S.hubs.length+' 个候选商圈 · '+S.crs+'</p>'+btn('report','区域分析摘要 CSV','download')+btn('hubCSV','候选商圈排行 CSV','chart')+btn('shops','筛选后的门店 CSV','shop')+(S.crs==='WGS84'?btn('geo','门店 GeoJSON · WGS84','pin'):'<p>高德坐标按 GCJ-02 原样输出，未转换成 WGS84。</p>')+'<small>请遵守数据来源的使用许可。参考价用于描述样本，非实测交易价。</small>');
  const pre='烟火地图_'+S.source+'_',m=S.stats,props=p=>({name:p.name,brand:M.brands[p.id].name,price:M.price(p),source:S.source,address:p.address});
- $('#report').onclick=()=>download(pre+'区域.csv',csv([['项目','值'],['来源',S.source],['区域',S.city],['坐标系',S.crs],['范围 西南东北',(S.box||S.bounds).join(',')],['已选品牌',M.brands.filter(b=>S.brand.has(b.id)).map(b=>b.name).join('、')],['面积 km²',S.area],['门店数',m.total],['候选商圈数',S.hubs.length],['烟火气门店数',m.hot],['烟火气密度 家/km²',m.hot/S.area],['茶咖门店数',m.n],['茶咖均价 元/杯（假设值或导入值）',m.avg],['低于12元',m.bands[0]],['12至不足20元',m.bands[1]],['20元及以上',m.bands[2]],['采样说明',S.info],...M.brands.map(b=>[b.name,m.counts[b.id]])]));
- $('#hubCSV').onclick=()=>download(pre+'商圈.csv',csv([['排名','名称','经度','纬度','坐标系','门店数','品牌数','烟火气门店','茶咖参考均价','得分','数据来源','命名依据','自动名称'],...S.hubs.map((p,i)=>[i+1,p.label,p.lng,p.lat,S.crs,p.total,p.kinds,p.hot,p.avg,p.score,S.source,p.naming,p.autoLabel])]));
+ $('#report').onclick=()=>download(pre+'区域.csv',csv([['项目','值'],['来源',S.source],['区域',S.city],['坐标系',S.crs],['范围 西南东北',(S.box||S.bounds).join(',')],['已选品牌',M.brands.filter(b=>S.brand.has(b.id)).map(b=>b.name).join('、')],['面积 km²',S.area],['门店数',m.total],['商圈最低门店数（500 m）',S.minimum.hub],['候选商圈数',S.hubs.length],['烟火气最低门店数（500 m）',S.minimum.fire],['烟火气热力图门店数',S.firePoints.length],['烟火气门店数',m.hot],['烟火气密度 家/km²',m.hot/S.area],['茶咖门店数',m.n],['茶咖均价 元/杯（假设值或导入值）',m.avg],['低于12元',m.bands[0]],['12至不足20元',m.bands[1]],['20元及以上',m.bands[2]],['采样说明',S.info],...M.brands.map(b=>[b.name,m.counts[b.id]])]));
+ $('#hubCSV').onclick=()=>download(pre+'商圈.csv',csv([['排名','名称','经度','纬度','坐标系','门店数','品牌数','烟火气门店','茶咖参考均价','得分','数据来源','命名依据','自动名称','最低门店数（500 m）'],...S.hubs.map((p,i)=>[i+1,p.label,p.lng,p.lat,S.crs,p.total,p.kinds,p.hot,p.avg,p.score,S.source,p.naming,p.autoLabel,S.minimum.hub])]));
  $('#shops').onclick=()=>download(pre+'门店.csv',csv([['brand','name','lng','lat','price','crs','source','address'],...S.shown.map(p=>[M.brands[p.id].name,p.name,p.lng,p.lat,M.price(p),S.crs,S.source,p.address])]));
  if($('#geo'))$('#geo').onclick=()=>download(pre+'门店.geojson',JSON.stringify({type:'FeatureCollection',features:S.shown.map(p=>({type:'Feature',properties:props(p),geometry:{type:'Point',coordinates:[p.lng,p.lat]}}))}),'application/geo+json');
 };
 function demo(){S.info='随机生成的示例门店，仅用于验证流程。';loadData(M.demo(),'模拟数据','WGS84','成都市',null,Places.byCode.get('510100'))}
 function accept(result,src,crs,name,extra='',bounds,place=null){
  close();S.info='纳入 '+result.points.length+' 家，跳过 '+result.bad+' 行，去重 '+result.duplicates+' 行。'+extra;
- loadData(result.points,src,crs,name,bounds,place);mode(S.stats.hot?'fire':'point');notify(S.info,7500);
+ loadData(result.points,src,crs,name,bounds,place);mode(S.hubs.length?'hub':S.stats.hot?'fire':'point');notify(S.info,7500);
 }
 function manage(){
  show('数据管理','<h3>'+S.source+' · '+esc(S.city)+'</h3><p>'+S.points.length+' 家门店 · '+S.crs+'。'+esc(S.info)+'</p>'+

@@ -35,36 +35,59 @@ const Model = (() => {
     }
     return {total:list.length,hot,n,avg:n?sum/n:null,bands,counts};
   }
-  // Local maxima in 500 m neighbourhoods. Suppress peaks <1 km apart.
-  function peaks(list){
-    if(list.length<5)return [];
-    const k=km*Math.cos(list[0].lat*rad),cells=new Map(),seeds=new Map();
+  const defaultMin={hub:8,fire:2};
+  // A shared spatial index keeps the 500 m test independent of zoom and viewport.
+  function spatialIndex(list){
+    const k=km*Math.cos(list[0].lat*rad),cells=new Map();
     const key=(x,y)=>x+','+y;
     for(const p of list){
-      const x=Math.floor(p.lng*k*2),y=Math.floor(p.lat*km*2),cell=key(x,y);
+      const cell=key(Math.floor(p.lng*k*2),Math.floor(p.lat*km*2));
       if(!cells.has(cell))cells.set(cell,[]);
       cells.get(cell).push(p);
-      const fine=key(Math.floor(p.lng*k*12),Math.floor(p.lat*km*12));
-      if(!seeds.has(fine))seeds.set(fine,{x,y,p});
     }
-    function neighbours(x,y,p){
-      const near=[];
+    function neighbours(p,limit=Infinity){
+      const x=Math.floor(p.lng*k*2),y=Math.floor(p.lat*km*2),near=[];
       for(let i=x-2;i<=x+2;i++)for(let j=y-1;j<=y+1;j++)
-        for(const q of cells.get(key(i,j))||[])if(distance(p,q)<=.5)near.push(q);
+        for(const q of cells.get(key(i,j))||[])if(distance(p,q)<=.5){
+          near.push(q);
+          if(near.length>=limit)return near;
+        }
       return near;
     }
+    return {k,neighbours};
+  }
+  function firePoints(list,min=defaultMin.fire){
+    const hot=list.filter(fire);
+    if(min<=1)return hot;
+    if(hot.length<min)return [];
+    const {neighbours}=spatialIndex(hot);
+    return hot.filter(p=>neighbours(p,min).length>=min);
+  }
+  function hubPoints(hubs){
+    const points=new Set();
+    for(const h of hubs)for(const {p} of h.near)points.add(p);
+    return [...points];
+  }
+  // Test the threshold before suppression so a smaller peak cannot mask a valid one.
+  function peaks(list,min=5){
+    min=Math.max(5,min);
+    if(list.length<min)return [];
+    const {k,neighbours}=spatialIndex(list),seeds=new Map();
+    for(const p of list){
+      const fine=Math.floor(p.lng*k*12)+','+Math.floor(p.lat*km*12);
+      if(!seeds.has(fine))seeds.set(fine,p);
+    }
     const candidates=[];
-    for(const {x,y,p} of seeds.values()){
-      const near=neighbours(x,y,p);
-      if(near.length<5)continue;
+    for(const p of seeds.values()){
+      const near=neighbours(p);
+      if(near.length<min)continue;
       const m=stats(near),kinds=m.counts.filter(Boolean).length;
       if(kinds>=2)candidates.push({lng:p.lng,lat:p.lat,...m,kinds,score:m.total+m.hot});
     }
     candidates.sort((a,b)=>b.score-a.score||b.kinds-a.kinds);
     const result=[];
     for(const c of candidates)if(!result.some(o=>distance(c,o)<1)){
-      const x=Math.floor(c.lng*k*2),y=Math.floor(c.lat*km*2);
-      c.near=neighbours(x,y,c).map(p=>({p,d:distance(p,c)}));
+      c.near=neighbours(c).map(p=>({p,d:distance(p,c)}));
       result.push(c);
     }
     return result;
@@ -147,6 +170,6 @@ const Model = (() => {
     return {points,bad,duplicates};
   }
   function coord(v){return (typeof v==='string'&&v.trim()||typeof v==='number')?Number(v):NaN}
-  return {brands,distance,offset,extent,area,inside,price,fire,stats,peaks,demo,demoBox,centers,random,parse,clean};
+  return {brands,distance,offset,extent,area,inside,price,fire,stats,peaks,defaultMin,firePoints,hubPoints,demo,demoBox,centers,random,parse,clean};
 })();
 if(typeof module!=='undefined')module.exports=Model;

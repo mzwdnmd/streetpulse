@@ -142,7 +142,8 @@ const MapView=(()=>{
    const osm=S.base==='osm'||S.base==='vector'||S.osm;
    const attr=credit+(osm?' <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>':'');
    if($('#credit').innerHTML!==attr)$('#credit').innerHTML=attr;
-   if(S.mode==='fire')heat(S.shown.filter(M.fire));
+   if(S.mode==='fire')heat(S.firePoints||[]);
+   if(S.mode==='hub')heat(S.hubPoints||[]);
    if(S.mode==='point')for(const p of S.shown){
      const [x,y]=project(p);if(x<0||x>W||y<0||y>H)continue;
      const r=unit>170?7:5;
@@ -165,17 +166,16 @@ const MapView=(()=>{
        targets.push({x:a,y:b,w:r,h:r,p:unproject(a,b),items});
      }
    }
-   if(S.mode==='hub')S.hubs.forEach((p,i)=>{
-     const [x,y]=project(p),r=unit*.5;circle(x,y,r,'#00a27436','#008761',2);
-     circle(x,y,16,'#008761','white',2);ctx.fillStyle='white';ctx.font='bold 14px sans-serif';ctx.textAlign='center';ctx.fillText(i+1,x,y+5);
-     targets.push({x,y,w:Math.max(16,r*.7),h:Math.max(16,r*.7),p});
-   });
    if(S.mode==='hub'||S.mode==='fire'){
-     const hubs=S.mode==='fire'&&S.demo?S.hubs.filter(c=>c.hot&&['春熙路','建设路','宽窄巷子','玉林路','九眼桥','荷花池','双楠','成都理工大学','万象城','西南交大','金沙','川大望江'].includes(c.anchor)):S.hubs.filter(c=>S.mode==='hub'||c.hot);
+     const hubs=S.mode==='hub'?S.hubs:S.hubs.filter(c=>c.near.some(({p})=>S.fireSet.has(p)));
+     if(S.mode==='hub')for(const p of hubs){
+       const [x,y]=project(p),r=Math.max(6,unit*.5);
+       targets.push({x,y,w:r,h:r,r,p});
+     }
      const placed=[];let max=Math.max(W<700?5:10,Math.floor((W-left())*H/32000));
      for(const p of hubs){
-       const label=p.label===p.autoLabel&&S.mode==='fire'?p.label.replace(/商圈$/,''):p.label;
-       const [x,y]=project(p),t=label.length>12?label.slice(0,11)+'…':label,b=y-(S.mode==='hub'?36:Math.max(36,Math.min(65,unit*.54)));
+       const label=p.label;
+       const [x,y]=project(p),t=label.length>12?label.slice(0,11)+'…':label,b=y-Math.max(36,Math.min(65,unit*.54));
        ctx.font='600 14px "Microsoft YaHei",sans-serif';const w=ctx.measureText(t).width+42;
        if(x<left()+w/2+5||x>W-w/2-8||b<84||b>H-45||placed.some(q=>Math.abs(x-q.x)<(w+q.w)/2+14&&Math.abs(b-q.b)<60))continue;
        placed.push({x,b,w});ctx.save();ctx.translate(x,b);ctx.shadowColor='#10282438';ctx.shadowBlur=9;ctx.shadowOffsetY=3;
@@ -201,7 +201,7 @@ const MapView=(()=>{
    $('#scale').textContent=d>=1?d+' km':Math.round(d*1000)+' m';$('#scale').style.width=d*unit+'px';
  }
  const pos=e=>[e.clientX,e.clientY-canvas.getBoundingClientRect().top];
- const hit=(x,y)=>targets.findLast(q=>Math.abs(x-q.x)<=q.w&&Math.abs(y-q.y)<=q.h);
+ const hit=(x,y)=>targets.findLast(q=>q.r?Math.hypot(x-q.x,y-q.y)<=q.r:Math.abs(x-q.x)<=q.w&&Math.abs(y-q.y)<=q.h);
  const fingers=new Map();let pinch;
  canvas.onpointerdown=e=>{
    if(e.button!==0)return;

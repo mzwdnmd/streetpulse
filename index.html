@@ -2,7 +2,7 @@
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>烟火地图 · 城市商业洞察</title>
-<link rel="stylesheet" href="dist/style.css?v=names-1">
+<link rel="stylesheet" href="dist/style.css?v=heat-1">
 </head><body>
 <header>
   <div class="wordmark"><svg viewBox="0 0 42 46" width="38" height="42" aria-hidden="true"><path fill="#008863" d="M19 45C15 40 2 33 2 22 2 14 9 8 12 7c-1 4 0 7 2 8C18 11 21 5 20 0 31 6 39 14 39 23c0 10-11 17-17 22q-1.5 1.5-3 0"/><path fill="white" d="M20 35c-8-4-11-9-7-16l3 4c4-4 6-7 6-11 10 10 9 16-2 23"/><circle cx="21" cy="27" r="4.2" fill="#008863"/></svg>烟火地图</div>
@@ -15,7 +15,7 @@
   <canvas style="position:relative" id="map" aria-label="交互地图。拖动平移，滚轮缩放，点击查看周边 500 米统计" tabindex="0"></canvas>
   <div id="modes" class="card">
     <button data-mode="fire" class="on"><i data-i="flame"></i>烟火气</button>
-    <button data-mode="hub"><i data-i="shop"></i>商圈分布</button>
+    <button data-mode="hub"><i data-i="shop"></i>商圈热力</button>
     <button data-mode="price"><i data-i="cup"></i>消费水平</button>
     <button data-mode="point"><i data-i="dots"></i>门店点位</button>
   </div>
@@ -29,6 +29,11 @@
       <div><button id="openOsm">查询 OSM</button><button id="openFile">导入文件</button></div>
       <button id="backDemo">返回成都模拟数据</button></div><div class="metrics"></div>
       <button class="density" id="density"></button>
+      <div id="threshold" hidden>
+        <div class="row"><label id="minLabel" for="minRange">商圈最低门店数</label><small>半径 500 m</small></div>
+        <div class="row"><input id="minRange" type="range" min="5" max="30" value="8" step="1">
+        <input aria-label="最低门店数" id="minCount" type="number" inputmode="numeric" min="5" max="30000" step="1" value="8"><span>家</span></div>
+      </div>
     </section>
     <section id="select">
       <div class="row"><h2>品牌筛选</h2><button id="all">全选</button><b class="line"></b><button id="none">清空</button></div>
@@ -47,5 +52,5 @@
   <div class="card" hidden id="tip"></div><div id="notice" role="status" hidden></div>
 </main>
 <dialog id="dialog"><div class="row"><h2></h2><button class="close" aria-label="关闭"><i data-i="x"></i></button></div><div id="content"></div></dialog>
-<script src="dist/coords.js?v=names-1"></script><script src="dist/places.js?v=names-1"></script><script src="dist/model.js?v=names-1"></script><script src="dist/names.js?v=names-1"></script><script src="dist/base.js?v=names-1"></script><script src="dist/map.js?v=names-1"></script><script src="dist/app.js?v=names-2"></script>
-<script src="dist/picker.js?v=names-1"></script><script src="dist/data.js?v=names-1"></script></body></html>
+<script src="dist/coords.js?v=heat-1"></script><script src="dist/places.js?v=heat-1"></script><script src="dist/model.js?v=heat-1"></script><script src="dist/names.js?v=heat-1"></script><script src="dist/base.js?v=heat-1"></script><script src="dist/map.js?v=heat-1"></script><script src="dist/app.js?v=heat-1"></script>
+<script src="dist/picker.js?v=heat-1"></script><script src="dist/data.js?v=heat-1"></script></body></html>

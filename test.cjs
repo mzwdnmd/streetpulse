@@ -107,3 +107,26 @@ test('同名商圈按方位区分，模拟商圈有名字',()=>{
  assert.equal(new Set(hubs.map(c=>c.label)).size,hubs.length);
  assert(hubs.some(c=>c.label==='春熙路商圈'));
 });
+
+test('商圈门槛含等号，仍要求两个品牌，按门店去重生成热力点',()=>{
+ const group=Array.from({length:8},(_,i)=>({...M.offset(P.byCode.get('110000'),i*.009,0),id:i%3}));
+ const hubs=M.peaks(group,M.defaultMin.hub);
+ assert.equal(hubs.length,1);
+ assert.equal(M.peaks(group,9).length,0);
+ assert.equal(M.peaks(group.map(p=>({...p,id:0})),5).length,0);
+ assert.equal(M.hubPoints([...hubs,...hubs]).length,8);
+ assert.equal(M.hubPoints([]).length,0);
+});
+test('烟火气只用两类门店，按 500 米距离筛选，阈值为 1 时还原全部',()=>{
+ const list=[0,.49,1.05,1.06].map((x,i)=>({...M.offset(P.byCode.get('110000'),x,0),id:[0,1,0,2][i]}));
+ assert.deepEqual(M.firePoints(list),list.slice(0,2));
+ assert.deepEqual(M.firePoints(list,1),list.slice(0,3));
+ assert.deepEqual(M.firePoints(list,3),[]);
+ assert.deepEqual(M.firePoints([]),[]);
+ assert.deepEqual(M.firePoints(list.filter(p=>p.id!==1)),[]);
+});
+test('先用数量筛选，再做相邻商圈取舍',()=>{
+ const group=[...Array(7).fill(0),...Array(8).fill(.85)].map((x,i)=>({...M.offset(P.byCode.get('110000'),x,i*.003),id:i<7?i%2:2+i%2}));
+ assert.equal(M.peaks(group,5)[0].total,7);
+ assert.equal(M.peaks(group,8)[0].total,8);
+});
