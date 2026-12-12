@@ -23,7 +23,7 @@ function createServer(fetcher=fetch){
        const p=new URLSearchParams({region,keywords,key:rest,page_num:page,page_size:25,city_limit:'true'});
        const r=await fetcher('https://restapi.amap.com/v5/place/text?'+p,{redirect:'error',signal:AbortSignal.timeout(12000)});
        const json=await r.json();
-       return reply(r.status,{status:json.status,infocode:json.infocode,info:json.info,pois:json.pois?.map(({id,name,location,adcode})=>({id,name,location,adcode}))});
+       return reply(r.status,{status:json.status,infocode:json.infocode,info:json.info,pois:json.pois?.map(({id,name,location,adcode,address})=>({id,name,location,adcode,address}))});
      }
      if(u.pathname.startsWith('/_AMapService/')){
        if(!code||!jsKey)return reply(503,{});

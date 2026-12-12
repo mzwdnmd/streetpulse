@@ -171,10 +171,11 @@ const MapView=(()=>{
      targets.push({x,y,w:Math.max(16,r*.7),h:Math.max(16,r*.7),p});
    });
    if(S.mode==='hub'||S.mode==='fire'){
-     const hubs=S.mode==='fire'&&S.demo?S.hubs.filter(c=>c.hot&&['春熙路','建设路','宽窄巷子','玉林路','九眼桥','荷花池','双楠','成都理工大学','万象城','西南交大','金沙','川大望江'].includes(c.label)):S.hubs.filter(c=>S.mode==='hub'||c.hot);
-     const placed=[];let max=W<700?5:10;
+     const hubs=S.mode==='fire'&&S.demo?S.hubs.filter(c=>c.hot&&['春熙路','建设路','宽窄巷子','玉林路','九眼桥','荷花池','双楠','成都理工大学','万象城','西南交大','金沙','川大望江'].includes(c.anchor)):S.hubs.filter(c=>S.mode==='hub'||c.hot);
+     const placed=[];let max=Math.max(W<700?5:10,Math.floor((W-left())*H/32000));
      for(const p of hubs){
-       const [x,y]=project(p),t=p.label,b=y-(S.mode==='hub'?36:Math.max(36,Math.min(65,unit*.54)));
+       const label=p.label===p.autoLabel&&S.mode==='fire'?p.label.replace(/商圈$/,''):p.label;
+       const [x,y]=project(p),t=label.length>12?label.slice(0,11)+'…':label,b=y-(S.mode==='hub'?36:Math.max(36,Math.min(65,unit*.54)));
        ctx.font='600 14px "Microsoft YaHei",sans-serif';const w=ctx.measureText(t).width+42;
        if(x<left()+w/2+5||x>W-w/2-8||b<84||b>H-45||placed.some(q=>Math.abs(x-q.x)<(w+q.w)/2+14&&Math.abs(b-q.b)<60))continue;
        placed.push({x,b,w});ctx.save();ctx.translate(x,b);ctx.shadowColor='#10282438';ctx.shadowBlur=9;ctx.shadowOffsetY=3;

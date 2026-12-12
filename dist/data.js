@@ -11,10 +11,10 @@ const csv=rows=>rows.map(r=>r.map(v=>{
 $('#export').onclick=()=>{
  if(S.browse)return manage();
  show('导出数据','<p>'+S.source+' · '+S.shown.length+' 家门店 · '+S.hubs.length+' 个候选商圈 · '+S.crs+'</p>'+btn('report','区域分析摘要 CSV','download')+btn('hubCSV','候选商圈排行 CSV','chart')+btn('shops','筛选后的门店 CSV','shop')+(S.crs==='WGS84'?btn('geo','门店 GeoJSON · WGS84','pin'):'<p>高德坐标按 GCJ-02 原样输出，未转换成 WGS84。</p>')+'<small>请遵守数据来源的使用许可。参考价用于描述样本，非实测交易价。</small>');
- const pre='烟火地图_'+S.source+'_',m=S.stats,props=p=>({name:p.name,brand:M.brands[p.id].name,price:M.price(p),source:S.source});
+ const pre='烟火地图_'+S.source+'_',m=S.stats,props=p=>({name:p.name,brand:M.brands[p.id].name,price:M.price(p),source:S.source,address:p.address});
  $('#report').onclick=()=>download(pre+'区域.csv',csv([['项目','值'],['来源',S.source],['区域',S.city],['坐标系',S.crs],['范围 西南东北',(S.box||S.bounds).join(',')],['已选品牌',M.brands.filter(b=>S.brand.has(b.id)).map(b=>b.name).join('、')],['面积 km²',S.area],['门店数',m.total],['候选商圈数',S.hubs.length],['烟火气门店数',m.hot],['烟火气密度 家/km²',m.hot/S.area],['茶咖门店数',m.n],['茶咖均价 元/杯（假设值或导入值）',m.avg],['低于12元',m.bands[0]],['12至不足20元',m.bands[1]],['20元及以上',m.bands[2]],['采样说明',S.info],...M.brands.map(b=>[b.name,m.counts[b.id]])]));
- $('#hubCSV').onclick=()=>download(pre+'商圈.csv',csv([['排名','名称','经度','纬度','坐标系','门店数','品牌数','烟火气门店','茶咖参考均价','得分','数据来源'],...S.hubs.map((p,i)=>[i+1,p.label,p.lng,p.lat,S.crs,p.total,p.kinds,p.hot,p.avg,p.score,S.source])]));
- $('#shops').onclick=()=>download(pre+'门店.csv',csv([['brand','name','lng','lat','price','crs','source'],...S.shown.map(p=>[M.brands[p.id].name,p.name,p.lng,p.lat,M.price(p),S.crs,S.source])]));
+ $('#hubCSV').onclick=()=>download(pre+'商圈.csv',csv([['排名','名称','经度','纬度','坐标系','门店数','品牌数','烟火气门店','茶咖参考均价','得分','数据来源','命名依据','自动名称'],...S.hubs.map((p,i)=>[i+1,p.label,p.lng,p.lat,S.crs,p.total,p.kinds,p.hot,p.avg,p.score,S.source,p.naming,p.autoLabel])]));
+ $('#shops').onclick=()=>download(pre+'门店.csv',csv([['brand','name','lng','lat','price','crs','source','address'],...S.shown.map(p=>[M.brands[p.id].name,p.name,p.lng,p.lat,M.price(p),S.crs,S.source,p.address])]));
  if($('#geo'))$('#geo').onclick=()=>download(pre+'门店.geojson',JSON.stringify({type:'FeatureCollection',features:S.shown.map(p=>({type:'Feature',properties:props(p),geometry:{type:'Point',coordinates:[p.lng,p.lat]}}))}),'application/geo+json');
 };
 function demo(){S.info='随机生成的示例门店，仅用于验证流程。';loadData(M.demo(),'模拟数据','WGS84','成都市',null,Places.byCode.get('510100'))}
@@ -32,7 +32,7 @@ function manage(){
 $('#dialog').addEventListener('close',()=>{$$('#dialog input[type=password]').forEach(i=>i.value='')});
 $('#data').onclick=manage;
 function importForm(){
- show('导入门店','<p>选择 UTF-8 CSV 或 GeoJSON 点图层。识别 15 个品牌，最多 30,000 行。必填品牌或门店名称、经度、纬度。可选单杯参考价。</p>'+btn('sample','下载 CSV 示例模板','download')+'<h3>原始坐标系（文件未标注时使用）</h3><select id="crs"><option value="WGS84">WGS84 · GPS / OSM / 标准 GeoJSON</option><option value="GCJ-02">GCJ-02 · 高德地图</option></select><h3>选择文件</h3><input id="file" type="file" accept=".csv,.json,.geojson"><p>字段名支持 brand、name、lng、lat、price 及中文列名。忽略未知品牌、坐标错误行，按品牌和五位小数坐标去重。默认加载在线底图，底图服务会收到当前区域的瓦片请求。</p><p id="error" role="alert"></p>');
+ show('导入门店','<p>选择 UTF-8 CSV 或 GeoJSON 点图层。识别 15 个品牌，最多 30,000 行。必填品牌或门店名称、经度、纬度。可选单杯参考价。</p>'+btn('sample','下载 CSV 示例模板','download')+'<h3>原始坐标系（文件未标注时使用）</h3><select id="crs"><option value="WGS84">WGS84 · GPS / OSM / 标准 GeoJSON</option><option value="GCJ-02">GCJ-02 · 高德地图</option></select><h3>选择文件</h3><input id="file" type="file" accept=".csv,.json,.geojson"><p>字段名支持 brand、name、lng、lat、price、address 及中文列名。建议保留分店全名或地址用于商圈命名。忽略未知品牌、坐标错误行，按品牌和五位小数坐标去重。默认加载在线底图，底图服务会收到当前区域的瓦片请求。</p><p id="error" role="alert"></p>');
  $('#sample').onclick=()=>download('门店模板.csv',csv([['brand','name','lng','lat','price','crs'],...M.demo().slice(0,5).concat(M.demo().slice(10,28)).map(p=>[M.brands[p.id].name,p.name,p.lng,p.lat,M.price(p),'WGS84'])]));
  $('#file').onchange=async e=>{
    const f=e.target.files[0];if(!f)return;
@@ -60,7 +60,7 @@ function osmForm(){
      const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:new URLSearchParams({data}),signal:AbortSignal.timeout(32000)});
      if(!r.ok)throw Error('Overpass 服务暂不可用');
      const json=await r.json();if(json.remark)throw Error('查询不完整，请缩小范围重试');
-     const rows=json.elements.map(t=>({...t.center,...t,name:t.tags['name:zh']||t.tags.name||t.tags.brand,brand:[t.tags.brand,t.tags.name,t.tags['name:zh']].join(' ')}));
+     const rows=json.elements.map(t=>({...t.center,...t,name:(t.tags['name:zh']||t.tags.name||t.tags.brand||'')+(t.tags.branch?'('+t.tags.branch+')':''),address:t.tags['addr:street']||t.tags['addr:full'],brand:[t.tags.brand,t.tags.name,t.tags['name:zh']].join(' ')}));
      const place=S.place&&M.distance(S.place,p)<25?S.place:null;
      if(form.isConnected&&$('#dialog').open)accept(M.clean(rows),'OSM 样本','WGS84',place?.name||'查询区域','OSM 可能漏标。',[w,s,east,n],place);
    }catch(err){if(form.isConnected)$('#error').textContent='未切换数据。'+err.message}
@@ -119,7 +119,7 @@ async function amapForm(candidate){
            if(!brand.re.test(poi.name)||!poi.location||/停车场|停车位|配送站|招聘|仓库|原料厂/.test(poi.name))continue;
            if(/^\d{6}$/.test(region)&&!region.endsWith('00')&&String(poi.adcode)!==region)continue;
            const [lng,lat]=poi.location.split(','),id=poi.id||[brand.id,lng,lat].join(',');
-           if(!seen.has(id)){seen.add(id);rows.push({brand:brand.name,name:poi.name,lng,lat})}
+           if(!seen.has(id)){seen.add(id);rows.push({brand:brand.name,name:poi.name,address:poi.address,lng,lat})}
          }
          if(json.pois.length<25)break;
          if(page===8)limited.push(brand.name);

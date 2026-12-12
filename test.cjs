@@ -73,3 +73,37 @@ test('跨底图显示近似配准，输入坐标保持不变',()=>{
    assert.deepEqual(city,copy);
  }
 });
+
+const Names=require('./dist/names.js');
+const sampleHub=(names,origin=P.byCode.get('110000'),address='')=>M.peaks(names.map((s,id)=>({
+  ...M.offset(origin,id*.012,0),id,name:M.brands[id].name+(s?'（'+s+'）':''),address
+})))[0];
+test('同一街区不同商场共用地名，命名不影响得分和样本',()=>{
+ const h=sampleHub(['北京三里屯太古里店','三里屯SOHO店','三里屯地铁站店','暂停营业','']);
+ const before=[h.score,h.total,h.hot,h.avg];
+ Names.assign([h],{place:P.byCode.get('110000')});
+ assert.equal(h.label,'三里屯商圈');
+ assert.match(h.naming,/3 家门店、3 个品牌/);
+ assert.deepEqual([h.score,h.total,h.hot,h.avg],before);
+});
+test('商场入口、楼层和全角括号归一，保留含城市名的地标',()=>{
+ const a=sampleHub(['星光广场2号门店','星光广场3F店','星光广场分店','星光广场东区店','']);
+ const b=sampleHub(['北京南站店','北京南站店','北京南站店','','']);
+ Names.assign([a,b]);assert.equal(a.label,'星光广场商圈');assert.equal(b.label,'北京南站商圈');
+});
+test('无分店名时读取道路，只有品牌时使用方位，忽略停业提示和异常输入',()=>{
+ const h=sampleHub(['','','','',''],undefined,'北京市朝阳区朝阳北路101号');
+ const g=sampleHub(['暂停营业','<img>','旗舰店','外卖专送','']);
+ Names.assign([h,g]);assert.equal(h.label,'朝阳北路商圈');assert.match(h.naming,/地址/);
+ assert.match(g.naming,/参考点/);assert.doesNotMatch(g.label,/img|旗舰|暂停|商圈 [0-9]/);
+ const csv=M.parse('品牌,名称,经度,纬度,地址\n星巴克,星巴克,116,39,星光路').points;
+ assert.equal(csv[0].address,'星光路');
+});
+test('同名商圈按方位区分，模拟商圈有名字',()=>{
+ const names=['星光路店','星光路店','星光路店','',''];
+ const a=sampleHub(names),b=sampleHub(names,M.offset(a,2,0));
+ Names.assign([a,b]);assert.match(a.label,/西侧/);assert.match(b.label,/东侧/);
+ const hubs=Names.assign(M.peaks(M.demo()),{demo:true});
+ assert.equal(new Set(hubs.map(c=>c.label)).size,hubs.length);
+ assert(hubs.some(c=>c.label==='春熙路商圈'));
+});

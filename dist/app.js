@@ -44,6 +44,7 @@ $('#box').onclick=()=>toggleBox(!S.selecting);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){clearTip();toggleBox(false)}});
 const ids=()=>new Set(M.brands.map(b=>b.id));
 function loadData(points,src='模拟数据',crs='WGS84',city='成都市',bounds,place=null){
+ S.aliases=new Map();
  S.place=place;S.browse=src==='待查门店';
  S.demo=src==='模拟数据';S.points=points;S.source=src;S.osm=src==='OSM 样本';S.crs=crs;S.city=city;
  S.brand=ids();S.box=null;S.category='全部';
@@ -59,15 +60,36 @@ function loadData(points,src='模拟数据',crs='WGS84',city='成都市',bounds,
  $('#city span').textContent=city;$('#source').textContent=src;$('#source').classList.toggle('real',!src.includes('模拟'));
  $('#brands').scrollTop=0;toggleBox(false);refresh();MapView.fit();
 }
+const hubKey=p=>p.lng+','+p.lat;
+function applyAlias(p){
+ const alias=S.aliases.get(hubKey(p));
+ p.label=alias||p.autoLabel;
+ p.naming=alias?'手动命名 · 原名为“'+p.autoLabel+'”':p.evidence;
+}
+function renameHub(p){
+ show('修改商圈名称','<form id="renameForm"><label for="alias">商圈名称</label><input id="alias" required maxlength="36" autocomplete="off"><p>修改会同步到地图、排行、搜索和商圈 CSV。仅保留在当前页面，刷新或更换数据后重置。</p><div class="row"><button type="button" id="undoName">恢复自动命名</button><button class="primary">保存名称</button></div></form>');
+ const input=$('#alias');input.value=p.label;input.select();
+ const save=name=>{
+   if(name)S.aliases.set(hubKey(p),name);else S.aliases.delete(hubKey(p));
+   applyAlias(p);close();inspect(p);
+ };
+ $('#undoName').onclick=()=>save('');
+ $('#renameForm').onsubmit=e=>{
+   e.preventDefault();
+   const name=input.value.trim();
+   if(!name||S.hubs.some(h=>h!==p&&h.label===name)){
+     input.setCustomValidity(name?'请使用可区分的商圈名称':'请输入名称');input.reportValidity();return;
+   }
+   save(name===p.autoLabel?'':name);
+ };
+ input.oninput=()=>input.setCustomValidity('');
+}
 function refresh(){
  clearTip();
  S.list=S.box?S.points.filter(p=>M.inside(p,S.box)):S.points;
  S.shown=S.list.filter(p=>S.brand.has(p.id));S.stats=M.stats(S.shown);S.hubs=M.peaks(S.shown);
- const names=new Set();
- S.hubs.forEach((c,i)=>{
-   const near=S.demo?M.centers.find(p=>M.distance(c,p)<.77):null;
-   c.label=near&&!names.has(near.name)?near.name:'商圈 '+(i+1);names.add(c.label);
- });
+ HubNames.assign(S.hubs,S);
+ S.hubs.forEach(applyAlias);
  S.area=M.area(S.box||S.bounds);
  const m=S.stats;
  $('#title').textContent=S.box?'框选区域':S.browse?'城市浏览':'区域概览';
@@ -128,18 +150,20 @@ function inspect(p,q={}){
  t.innerHTML='<div class="row"><h2>'+esc(title)+'</h2><button class="close">'+svg('x')+'</button></div>'+
  (q.shop?'<p>'+M.brands[p.id].name+' · '+M.brands[p.id].type+(M.price(p)?' · 参考 '+money(M.price(p)):'')+'</p>':
  '<p>'+(q.items?'约 650 m 网格':'半径 500 m')+' · '+m.total+' 家门店</p>'+(q.items?'':'<p>烟火气样本 '+m.hot+' 家 · '+(m.hot/(Math.PI*.25)).toFixed(1)+' 家/km²</p>')+'<p>茶咖均价 <b>'+money(m.avg)+'</b> · '+m.n+' 家</p>'+bands(m))+
+ (p.naming?'<div class="nameNote"><small>'+esc(p.naming)+'</small><button id="renameHub">修改名称</button></div>':'')+
  '<small>'+p.lng.toFixed(5)+', '+p.lat.toFixed(5)+' · '+S.crs+'</small>';
  t.hidden=false;t.querySelector('button').onclick=clearTip;
+ if(p.naming)$('#renameHub').onclick=()=>renameHub(p);
  t.style.left=Math.max(MapView.left()+9,Math.min(innerWidth-t.offsetWidth-9,x+26))+'px';
  t.style.top=Math.max(70,Math.min($('#map').clientHeight-t.offsetHeight-9,y-t.offsetHeight/2))+'px';
 }
 function locate(p){close();if(mobile())panel(false);MapView.go(p,15);inspect(p)}
 $('#ranking').onclick=()=>{
  if(S.browse)return manage();
- show('商圈排行','<p>'+S.source+' · 500 米内门店数 + 蜜雪、正新门店数。点击查看对应位置。</p><select id="sort"><option value="score">按商圈得分</option><option value="hot">按烟火气样本数</option><option value="avg">按茶咖参考均价</option></select><div id="ranks"></div>');
+ show('商圈排行','<p>'+S.source+' · 500 米内门店数 + 蜜雪、正新门店数。名称由附近分店名或地址推测，点击查看依据或修改名称。</p><select id="sort"><option value="score">按商圈得分</option><option value="hot">按烟火气样本数</option><option value="avg">按茶咖参考均价</option></select><div id="ranks"></div>');
  function render(){
    const k=$('#sort').value,rows=[...S.hubs].sort((a,b)=>b[k]-a[k]);
-   $('#ranks').innerHTML=rows.map((p,i)=>'<button class="rank"><b>'+(i+1)+'</b><span>'+p.label+'<small>'+p.total+' 家 · 烟火气 '+p.hot+' 家 · '+money(p.avg)+'</small></span><strong>'+(k==='score'?p.score+' 分':k==='hot'?p.hot+' 家':money(p.avg))+'</strong></button>').join('')||'<p>没有满足条件的商圈，请放宽筛选。</p>';
+   $('#ranks').innerHTML=rows.map((p,i)=>'<button class="rank"><b>'+(i+1)+'</b><span>'+esc(p.label)+'<small>'+p.total+' 家 · 烟火气 '+p.hot+' 家 · '+money(p.avg)+'</small></span><strong>'+(k==='score'?p.score+' 分':k==='hot'?p.hot+' 家':money(p.avg))+'</strong></button>').join('')||'<p>没有满足条件的商圈，请放宽筛选。</p>';
    $$('.rank').forEach((b,i)=>b.onclick=()=>{mode('hub');locate(rows[i])});
  }
  $('#sort').onchange=render;render();
@@ -149,14 +173,14 @@ $('#search').onclick=()=>{
  show('搜索地点','<input id="q" placeholder="搜索当前数据中的商圈或门店" autocomplete="off"><div id="hits"></div>');
  const input=$('#q');input.focus();
  input.oninput=()=>{
-   const t=input.value.trim().toLowerCase(),list=[...(S.demo?M.centers:S.hubs),...S.shown].filter(p=>(p.name||p.label).toLowerCase().includes(t)).slice(0,15);
+   const t=input.value.trim().toLowerCase(),list=[...S.hubs,...(S.demo?M.centers.filter(c=>!S.hubs.some(h=>h.anchor===c.name)):[]),...S.shown].filter(p=>(p.name||p.label).toLowerCase().includes(t)).slice(0,15);
    $('#hits').innerHTML=btn('findOther','查找全国城市或区县','pin')+(list.map((p,i)=>btn('result'+i,esc(p.name||p.label),'pin')).join('')||'<p>当前样本未匹配到地点。</p>');
    $('#findOther').onclick=()=>CityUI.picker(t);
-   $$('#hits button:not(#findOther)').forEach((b,i)=>b.onclick=()=>locate(list[i]));
+   $$('#hits button:not(#findOther)').forEach((b,i)=>b.onclick=()=>{if(list[i].label)mode('hub');locate(list[i])});
  };input.oninput();input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();($('#hits button:not(#findOther)')||$('#findOther'))?.click()}};
 };
 $('#help').onclick=$('#density').onclick=()=>{
- show('指标说明','<h3>烟火气密度</h3><p>当前选中的蜜雪冰城、正新鸡排共 '+S.stats.hot+' 家，除以分析面积 '+S.area.toFixed(2)+' km²。'+(S.box?'使用手动框选范围。':S.demo?'使用成都示例矩形。':S.osm?'使用查询矩形。':'使用全部样本外接矩形向四边各扩 250 米。')+'平移或缩放不会改变该范围。热力图用高斯核平滑，带宽约 300 米（6–175 像素），颜色按当前视野峰值归一化。跨区比较请使用同面积框选密度，避免比较热力图颜色。</p><h3>商圈识别</h3><p>每个约 83 米网格取首个门店作候选中心。半径 500 米内至少 5 家、2 个品牌，按门店数加烟火气样本数排序，同分优先品牌多者。中心相距不足 1 公里只保留优先者。它们是候选热点，边缘和漏收录会影响结果。</p><h3>茶咖消费结构</h3><p>选中 '+S.stats.n+' 家茶咖门店，每店等权。优先采用导入的单杯参考价，其余使用可调品牌假设价。正新鸡排不参与均价。地图按约 650 米网格汇总。</p>'+bands(S.stats)+'<div class="note">结果仅描述样本供给。折扣、客流、消费频次与非连锁店均未计入，无法据此推算居民收入、实际客单价或销售额。</div>'+btn('edit','调整品牌参考价','cup'));
+ show('指标说明','<h3>烟火气密度</h3><p>当前选中的蜜雪冰城、正新鸡排共 '+S.stats.hot+' 家，除以分析面积 '+S.area.toFixed(2)+' km²。'+(S.box?'使用手动框选范围。':S.demo?'使用成都示例矩形。':S.osm?'使用查询矩形。':'使用全部样本外接矩形向四边各扩 250 米。')+'平移或缩放不会改变该范围。热力图用高斯核平滑，带宽约 300 米（6–175 像素），颜色按当前视野峰值归一化。跨区比较请使用同面积框选密度，避免比较热力图颜色。</p><h3>商圈识别</h3><p>每个约 83 米网格取首个门店作候选中心。半径 500 米内至少 5 家、2 个品牌，按门店数加烟火气样本数排序，同分优先品牌多者。中心相距不足 1 公里只保留优先者。它们是候选热点，边缘和漏收录会影响结果。</p><h3>商圈名称</h3><p>从中心 500 米内已选门店的分店名和地址提取地标、街区或道路，优先考虑多个品牌共同提及且离中心较近的名称。线索不足时显示相对附近区县参考点的方位或中心坐标。名称会随样本变化，不代表官方商圈或行政边界。模拟数据使用示例地标。</p><h3>茶咖消费结构</h3><p>选中 '+S.stats.n+' 家茶咖门店，每店等权。优先采用导入的单杯参考价，其余使用可调品牌假设价。正新鸡排不参与均价。地图按约 650 米网格汇总。</p>'+bands(S.stats)+'<div class="note">结果仅描述样本供给。折扣、客流、消费频次与非连锁店均未计入，无法据此推算居民收入、实际客单价或销售额。</div>'+btn('edit','调整品牌参考价','cup'));
  $('#edit').onclick=prices;
 };
 function prices(){

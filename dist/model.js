@@ -47,18 +47,26 @@ const Model = (() => {
       const fine=key(Math.floor(p.lng*k*12),Math.floor(p.lat*km*12));
       if(!seeds.has(fine))seeds.set(fine,{x,y,p});
     }
-    const candidates=[];
-    for(const {x,y,p} of seeds.values()){
-      let near=[];
+    function neighbours(x,y,p){
+      const near=[];
       for(let i=x-2;i<=x+2;i++)for(let j=y-1;j<=y+1;j++)
         for(const q of cells.get(key(i,j))||[])if(distance(p,q)<=.5)near.push(q);
+      return near;
+    }
+    const candidates=[];
+    for(const {x,y,p} of seeds.values()){
+      const near=neighbours(x,y,p);
       if(near.length<5)continue;
       const m=stats(near),kinds=m.counts.filter(Boolean).length;
       if(kinds>=2)candidates.push({lng:p.lng,lat:p.lat,...m,kinds,score:m.total+m.hot});
     }
     candidates.sort((a,b)=>b.score-a.score||b.kinds-a.kinds);
     const result=[];
-    for(const c of candidates)if(!result.some(o=>distance(c,o)<1))result.push(c);
+    for(const c of candidates)if(!result.some(o=>distance(c,o)<1)){
+      const x=Math.floor(c.lng*k*2),y=Math.floor(c.lat*km*2);
+      c.near=neighbours(x,y,c).map(p=>({p,d:distance(p,c)}));
+      result.push(c);
+    }
     return result;
   }
   const centers=[
@@ -131,7 +139,7 @@ const Model = (() => {
       const key=[b.id,lng.toFixed(5),lat.toFixed(5)].join(',');
       if(seen.has(key)){duplicates++;continue}
       seen.add(key);
-      points.push({id:b.id,name:(name||b.name).slice(0,120),lng,lat,price:b.id!==1&&price>0&&price<=1000?price:null});
+      points.push({id:b.id,address:String(r.address||r['地址']||'').slice(0,180),name:(name||b.name).slice(0,120),lng,lat,price:b.id!==1&&price>0&&price<=1000?price:null});
     }
     if(!points.length)throw Error('没有识别到有效门店。请检查品牌、经纬度或查询范围。');
     const [w,s,e,n]=extent(points);

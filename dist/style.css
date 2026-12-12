@@ -100,3 +100,11 @@ input:not([type=checkbox]),select{border:1px solid #dbe3df;border-radius:8px;pad
 }
 @media(max-width:399px){#city span{max-width:4em}.wordmark svg{width:22px}header{padding:0 7px}.right{gap:5px}}
 @media(max-width:350px){#help{display:none}#city span{max-width:3.5em}}
+
+#tip{max-height:calc(100% - 85px);overflow:auto}
+.nameNote{border-top:1px solid #dfeae4;margin:10px 0 6px;padding-top:8px;line-height:1.45}
+.nameNote button,#undoName{color:var(--green);font-size:13px;font-weight:600}
+.nameNote button{display:block;padding:5px 0}
+#renameForm input{width:100%;margin-top:8px}
+.rank span{min-width:0;overflow-wrap:anywhere}
+.rank strong{white-space:nowrap}
