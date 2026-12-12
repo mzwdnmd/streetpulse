@@ -154,8 +154,24 @@ function inspect(p,q={}){
  '<small>'+p.lng.toFixed(5)+', '+p.lat.toFixed(5)+' · '+S.crs+'</small>';
  t.hidden=false;t.querySelector('button').onclick=clearTip;
  if(p.naming)$('#renameHub').onclick=()=>renameHub(p);
- t.style.left=Math.max(MapView.left()+9,Math.min(innerWidth-t.offsetWidth-9,x+26))+'px';
- t.style.top=Math.max(70,Math.min($('#map').clientHeight-t.offsetHeight-9,y-t.offsetHeight/2))+'px';
+ // Keep the selected map label visible beside the card or above it on small screens.
+ t.style.maxHeight='';t.scrollTop=0;
+ const left=MapView.left()+9,right=innerWidth-t.offsetWidth-9,bottom=$('#map').clientHeight-9;
+ const gap=p.label?36+Math.min(p.label.length,12)*7:26;
+ let tx=x+gap,ty=y-t.offsetHeight/2;
+ if(tx>right){
+   if(x-gap-t.offsetWidth>=left)tx=x-gap-t.offsetWidth;
+   else{
+     tx=x-t.offsetWidth/2;
+     if(bottom-y>=220){
+       ty=y+22;t.style.maxHeight=(bottom-ty)+'px';
+     }else if(y>350){
+       t.style.maxHeight=(y-150)+'px';ty=y-75-t.offsetHeight;
+     }
+   }
+ }
+ t.style.left=Math.max(left,Math.min(right,tx))+'px';
+ t.style.top=Math.max(70,Math.min(bottom-t.offsetHeight,ty))+'px';
 }
 function locate(p){close();if(mobile())panel(false);MapView.go(p,15);inspect(p)}
 $('#ranking').onclick=()=>{
