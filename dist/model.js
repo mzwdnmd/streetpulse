@@ -69,7 +69,7 @@ const Model = (() => {
     return [...points];
   }
   // Test the threshold before suppression so a smaller peak cannot mask a valid one.
-  function peaks(list,min=5){
+  function peaks(list,min=5,bonus=true){
     min=Math.max(5,min);
     if(list.length<min)return [];
     const {k,neighbours}=spatialIndex(list),seeds=new Map();
@@ -82,7 +82,7 @@ const Model = (() => {
       const near=neighbours(p);
       if(near.length<min)continue;
       const m=stats(near),kinds=m.counts.filter(Boolean).length;
-      if(kinds>=2)candidates.push({lng:p.lng,lat:p.lat,...m,kinds,score:m.total+m.hot});
+      if(kinds>=2)candidates.push({lng:p.lng,lat:p.lat,...m,kinds,score:m.total+(bonus?m.hot:0)});
     }
     candidates.sort((a,b)=>b.score-a.score||b.kinds-a.kinds);
     const result=[];
@@ -170,6 +170,6 @@ const Model = (() => {
     return {points,bad,duplicates};
   }
   function coord(v){return (typeof v==='string'&&v.trim()||typeof v==='number')?Number(v):NaN}
-  return {brands,distance,offset,extent,area,inside,price,fire,stats,peaks,defaultMin,firePoints,hubPoints,demo,demoBox,centers,random,parse,clean};
+  return {brands,distance,offset,extent,area,inside,price,fire,stats,peaks,defaultMin,firePoints,hubPoints,demo,demoBox,centers,random,parse,clean,csvRows};
 })();
 if(typeof module!=='undefined')module.exports=Model;

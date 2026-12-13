@@ -1,4 +1,5 @@
 const paths={
+ bed:'M3 18V6m0 9h18v3M3 11h18v4M5 11V8h4v3m2 0V7h8a2 2 0 0 1 2 2v2',
  pin:'M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
  down:'m6 9 6 6 6-6',map:'m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3ZM9 2v17m6-14v17',
  chart:'M3 20V10h4v10zm7 0V4h4v16zm7 0v-7h4v7z',
@@ -33,7 +34,7 @@ let timer;
 function notify(msg,delay=3500){clearTimeout(timer);$('#notice').hidden=false;$('#notice').textContent=msg;timer=setTimeout(()=>$('#notice').hidden=true,delay)}
 const mobile=()=>innerWidth<=800;
 function panel(open){$('#panel').hidden=!open;$('#show').hidden=open;$('main').classList.toggle('mini',!open);clearTip();MapView.schedule()}
-$('#hide').onclick=()=>panel(false);$('#show').onclick=()=>panel(true);$('#explore').onclick=()=>{panel(!mobile());MapView.fit()};
+$('#hide').onclick=()=>panel(false);$('#show').onclick=()=>panel(true);$('#explore').onclick=()=>{if(S.mode==='stay')mode('hub');panel(!mobile());MapView.fit()};
 function toggleBox(on){
  S.selecting=on;$('#box').classList.toggle('active',on);$('#map').classList.toggle('box',on);
  $('#box span').textContent=on?'取消框选':'框选区域';
@@ -44,6 +45,7 @@ $('#box').onclick=()=>toggleBox(!S.selecting);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){clearTip();toggleBox(false)}});
 const ids=()=>new Set(M.brands.map(b=>b.id));
 function loadData(points,src='模拟数据',crs='WGS84',city='成都市',bounds,place=null){
+ StayUI.reset(src);
  S.aliases=new Map();S.minimum={...M.defaultMin};
  S.place=place;S.browse=src==='待查门店';
  S.demo=src==='模拟数据';S.points=points;S.source=src;S.osm=src==='OSM 样本';S.crs=crs;S.city=city;
@@ -138,6 +140,7 @@ function refresh(){
  $('.metrics').innerHTML=['门店总数','识别商圈','茶咖均价'].map((t,i)=>'<div><small>'+t+'</small><strong>'+[m.total,S.hubs.length,money(m.avg).replace('¥','<span>¥</span>')][i]+'</strong></div>').join('');
  $('#density').innerHTML='<i>'+svg('flame')+'</i>烟火气密度<i>'+svg('help')+'</i><strong>'+(m.hot/S.area).toFixed(2)+'</strong><small>家/km²</small>';
  $('#selected').innerHTML='已选 <b>'+S.brand.size+'</b> / '+M.brands.length+' 个品牌';
+ if(S.mode==='stay')StayUI.compute();
  brands();legend();MapView.schedule();
 }
 const marks=[
@@ -163,6 +166,7 @@ $('#all').onclick=()=>{category().forEach(b=>S.brand.add(b.id));refresh()};
 $('#none').onclick=()=>{category().forEach(b=>S.brand.delete(b.id));refresh()};
 $('#reset').onclick=()=>{S.minimum={...M.defaultMin};S.box=null;S.category='全部';S.brand=ids();$('#brands').scrollTop=0;toggleBox(false);refresh();MapView.fit()};
 function legend(){
+ if(S.mode==='stay')return StayUI.legend();
  const m=S.stats;
  if(S.browse){
    $('#legend').innerHTML='<b>'+esc(S.city)+'</b><small>暂无门店数据</small><button id="lookupHere">查询门店</button>';
@@ -182,13 +186,14 @@ function heatLegend(label,n,unit){
  return n?'<b>'+label+' · '+n+unit+'</b><small>低</small><em></em><small>高</small>'+edit:
   (S.mode==='hub'?'无达标商圈，需至少 2 个品牌':'无达标烟火气门店')+' · '+edit;
 }
-function mode(v){S.mode=v;thresholdUI();clearTip();$$('#modes button').forEach(b=>b.classList.toggle('on',v===b.dataset.mode));legend();MapView.schedule()}
+function mode(v){S.mode=v;StayUI.switchPanel(v);thresholdUI();clearTip();$$('#modes button').forEach(b=>b.classList.toggle('on',v===b.dataset.mode));legend();MapView.schedule()}
 $$('#modes button').forEach(b=>b.onclick=()=>mode(b.dataset.mode));
 function clearTip(){S.focus=null;$('#tip').hidden=true;MapView.schedule()}
 function bands(m){
  return !m.n?'<p>无茶咖样本</p>':'<div class="band">'+m.bands.map((n,i)=>'<span style="background:'+['#1aa881','#ee952d','#975bd5'][i]+';width:'+(100*n/m.n)+'%"></span>').join('')+'</div><small>低于 12 元 / 12 至不足 20 元 / 20 元起</small><p>'+m.bands.map(n=>n+' 家').join('　·　')+'</p>';
 }
 function inspect(p,q={}){
+ if(S.mode==='stay'&&q.stay)return StayUI.detail(q.stay);
  if(S.browse){notify('当前位置 '+p.lng.toFixed(5)+', '+p.lat.toFixed(5)+' · 点击“查询门店”获取数据');return}
  if(mobile())panel(false);
  S.focus={...p,cell:!!q.items||!!q.shop};MapView.schedule();
@@ -222,6 +227,7 @@ function inspect(p,q={}){
 }
 function locate(p){close();if(mobile())panel(false);MapView.go(p,15);inspect(p)}
 $('#ranking').onclick=()=>{
+ if(S.mode==='stay')return StayUI.ranking();
  if(S.browse)return manage();
  show('商圈排行','<p>'+S.source+' · 500 米内至少 '+S.minimum.hub+' 家、2 个品牌。得分为门店数加蜜雪、正新门店数。名称由附近分店名或地址推测，点击查看依据或修改名称。</p><select id="sort"><option value="score">按商圈得分</option><option value="hot">按烟火气样本数</option><option value="avg">按茶咖参考均价</option></select><div id="ranks"></div>');
  function render(){
@@ -232,6 +238,7 @@ $('#ranking').onclick=()=>{
  $('#sort').onchange=render;render();
 };
 $('#search').onclick=()=>{
+ if(S.mode==='stay')return StayUI.search();
  if(S.browse)return CityUI.picker();
  show('搜索地点','<input id="q" placeholder="搜索当前数据中的商圈或门店" autocomplete="off"><div id="hits"></div>');
  const input=$('#q');input.focus();
@@ -243,6 +250,7 @@ $('#search').onclick=()=>{
  };input.oninput();input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();($('#hits button:not(#findOther)')||$('#findOther'))?.click()}};
 };
 $('#help').onclick=$('#density').onclick=()=>{
+ if(S.mode==='stay')return StayUI.help();
  show('指标说明','<h3>烟火气密度</h3><p>当前选中的蜜雪冰城、正新鸡排共 '+S.stats.hot+' 家，除以分析面积 '+S.area.toFixed(2)+' km²。'+(S.box?'使用手动框选范围。':S.demo?'使用成都示例矩形。':S.osm?'使用查询矩形。':'使用全部样本外接矩形向四边各扩 250 米。')+'平移或缩放不会改变该范围。密度与门店总数使用全部已选样本。烟火气图仅绘制 500 米内含自身至少 '+S.minimum.fire+' 家蜜雪或正新的门店。调为 1 家可显示全部。两张热力图用高斯核平滑，带宽约 300 米（6–175 像素），颜色按当前视野峰值归一化。跨区比较请使用同面积框选密度，避免比较热力图颜色。</p><h3>商圈识别</h3><p>每个约 83 米网格取首个门店作候选中心。半径 500 米内至少 '+S.minimum.hub+' 家、2 个品牌，按门店数加烟火气样本数排序，同分优先品牌多者。中心相距不足 1 公里只保留优先者。商圈热力图使用达标商圈 500 米内的已选门店，每家只计算一次。它们是候选热点，边缘和漏收录会影响结果。</p><h3>商圈名称</h3><p>从中心 500 米内已选门店的分店名和地址提取地标、街区或道路，优先考虑多个品牌共同提及且离中心较近的名称。线索不足时显示相对附近区县参考点的方位或中心坐标。名称会随样本变化，不代表官方商圈或行政边界。模拟数据使用示例地标。</p><h3>茶咖消费结构</h3><p>选中 '+S.stats.n+' 家茶咖门店，每店等权。优先采用导入的单杯参考价，其余使用可调品牌假设价。正新鸡排不参与均价。地图按约 650 米网格汇总。</p>'+bands(S.stats)+'<div class="note">结果仅描述样本供给。折扣、客流、消费频次与非连锁店均未计入，无法据此推算居民收入、实际客单价或销售额。</div>'+btn('edit','调整品牌参考价','cup'));
  $('#edit').onclick=prices;
 };

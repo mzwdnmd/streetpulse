@@ -130,3 +130,53 @@ test('先用数量筛选，再做相邻商圈取舍',()=>{
  assert.equal(M.peaks(group,5)[0].total,7);
  assert.equal(M.peaks(group,8)[0].total,8);
 });
+
+const H=require('./dist/stays.js'),E=require('./dist/expansion.js');
+test('茶饮商圈不计咖啡和鸡排，酒店只分配到最近的一个中心',()=>{
+ const a=P.byCode.get('110000'),b=M.offset(a,1.1,0);
+ const shops=[0,3,4,0,2,1].map((id,i)=>({...M.offset(a,i*.01,0),id}));
+ assert.equal(H.teaHubs(shops).length,0);
+ shops.push({...a,id:4});
+ const hub=H.teaHubs(shops)[0];assert.equal(hub.total,5);assert.equal(hub.score,5);
+ const hotel=M.offset(a,.8,0),pairs=H.pair([hotel],[a,b]);
+ assert.equal(pairs.length,1);assert.equal(pairs[0].hub,b);assert(Math.abs(pairs[0].distance-300)<1);
+ assert.equal(H.pair([hotel],[a,b],[0,0,1,1]).length,0);
+});
+test('酒店 CSV 坐标、集团、去重、不同日期字段和缺失年份',()=>{
+ const csv='酒店名称,经度,纬度,坐标系,开业年份,翻新年份,竣工年份\n全季酒店,116.4,39.9,GCJ-02,2022-03-11,2025,2010\n全季酒店,116.4,39.9,GCJ-02,,,\n如家商旅,116.45,39.87,WGS84,2099,,\n锦江之星,116.46,39.87,WGS84,,,';
+ const a=H.parse(csv,'WGS84','WGS84');
+ assert.deepEqual(a.hotels.map(h=>h.group),H.groups);
+ assert.equal(a.duplicates,1);assert.equal(a.hotels[0].opened,2022);
+ assert.notEqual(a.hotels[0].lng,116.4);assert.equal(a.hotels[1].opened,null);
+});
+test('首次开业优先，同年比较翻新，未知不能当作新开，新区地名无法代替年代',()=>{
+ const hub={label:'某新区商圈',total:10,expansion:E.demo(1)};
+ const rows=[[2010,2026],[null,2025],[2024,null],[2024,2025],[2023,2018],[2026,null]].map(([opened,renovated])=>({hotel:{name:'新城酒店',opened,renovated},hub,distance:300}));
+ const list=H.analyse(rows,H.defaults,2026);
+ assert.deepEqual(list.filter(x=>x.status==='符合').map(x=>[x.hotel.opened,x.hotel.renovated]),[[2026,null],[2024,2025],[2024,null]]);
+ assert.equal(list.filter(x=>x.status==='待核').length,2);
+ assert.equal(H.analyse(rows,{...H.defaults,age:'renovated'},2026)[0].hotel.opened,2010);
+ hub.expansion=null;
+ assert(H.analyse(rows,H.defaults,2026).every(p=>p.status==='待核'));
+});
+test('扩张期必须持续跨越阈值，覆盖不足、阈值跨期和末期单次上升不确判',()=>{
+ const s=E.demo(0);
+ assert.equal(E.evaluate(s,2018).newArea,true);
+ assert.equal(E.evaluate(s,2021).newArea,null);
+ assert.equal(E.evaluate(s,2022).newArea,false);
+ assert.equal(E.evaluate({...s,coverage:.79},2018).newArea,null);
+ assert.equal(E.evaluate(E.demo(4),2018).newArea,false);
+ assert.equal(E.evaluate({...s,series:[[2017,.02],[2019,.03],[2021,.4]]},2018).newArea,null);
+});
+test('遥感脚本只输出 WGS84 中心，结果按坐标编码匹配并检查覆盖',()=>{
+ const point={lng:116.45,lat:39.9,label:'private',secret:'never-upload'};
+ const id=E.key(point,'GCJ-02');
+ for(const method of ['DW','GHSL']){
+   const code=E.script([point],'GCJ-02',method);
+   assert(code.includes(id));assert(!code.includes('never-upload'));new Function(code);
+ }
+ const file='hub_id,source,coverage,b2017,b2019,b2021,b2023\n'+id+',DW,0.96,.05,.1,.4,.5';
+ assert.equal(E.evaluate(E.parse(file,new Set([id]),2025).get(id),2018).label,'2020–2021年');
+ assert.throws(()=>E.parse(file,new Set(['wrong']),2025),/没有匹配/);
+ assert.equal(E.evaluate(E.parse(file.replace(',.1,',',,'),new Set([id]),2025).get(id),2018).newArea,null);
+});

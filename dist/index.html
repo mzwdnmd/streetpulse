@@ -2,12 +2,12 @@
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>烟火地图 · 城市商业洞察</title>
-<link rel="stylesheet" href="style.css?v=heat-1">
+<link rel="stylesheet" href="style.css?v=hotel-1">
 </head><body>
 <header>
   <div class="wordmark"><svg viewBox="0 0 42 46" width="38" height="42" aria-hidden="true"><path fill="#008863" d="M19 45C15 40 2 33 2 22 2 14 9 8 12 7c-1 4 0 7 2 8C18 11 21 5 20 0 31 6 39 14 39 23c0 10-11 17-17 22q-1.5 1.5-3 0"/><path fill="white" d="M20 35c-8-4-11-9-7-16l3 4c4-4 6-7 6-11 10 10 9 16-2 23"/><circle cx="21" cy="27" r="4.2" fill="#008863"/></svg>烟火地图</div>
   <button id="city"><i data-i="pin"></i><span>成都市</span><i data-i="down"></i></button>
-  <nav><button class="current" id="explore"><i data-i="map"></i>地图探索</button><button id="ranking"><i data-i="chart"></i>商圈排行</button><button id="data"><i data-i="database"></i>数据管理</button></nav>
+  <nav><button class="current" id="explore"><i data-i="map"></i>地图探索</button><button id="ranking"><i data-i="chart"></i>商圈排行</button><button id="stayNav"><i data-i="bed"></i>找酒店</button><button id="data"><i data-i="database"></i>数据管理</button></nav>
   <div class="right"><button id="help" aria-label="指标说明"><i data-i="help"></i><span>指标说明</span></button><button id="export" class="primary" aria-label="导出数据"><i data-i="download"></i><span>导出数据</span></button></div>
 </header>
 <main>
@@ -21,6 +21,7 @@
   </div>
   <div id="tools" class="card"><button id="search" title="搜索地点" aria-label="搜索地点"><i data-i="search"></i></button><button id="box" title="框选区域" aria-label="框选区域"><i data-i="box"></i><span>框选区域</span></button></div>
   <aside class="card" id="panel">
+    <div id="stayPanel" hidden></div>
     <section id="summary">
       <div class="row"><h2 id="title">区域概览</h2><span id="source"></span><button title="收起面板" aria-label="收起面板" id="hide"><i data-i="panel"></i></button></div>
       <div id="bounds"></div>
@@ -52,5 +53,5 @@
   <div class="card" hidden id="tip"></div><div id="notice" role="status" hidden></div>
 </main>
 <dialog id="dialog"><div class="row"><h2></h2><button class="close" aria-label="关闭"><i data-i="x"></i></button></div><div id="content"></div></dialog>
-<script src="coords.js?v=heat-1"></script><script src="places.js?v=heat-1"></script><script src="model.js?v=heat-1"></script><script src="names.js?v=heat-1"></script><script src="base.js?v=heat-1"></script><script src="map.js?v=heat-1"></script><script src="app.js?v=heat-1"></script>
-<script src="picker.js?v=heat-1"></script><script src="data.js?v=heat-1"></script></body></html>
+<script src="coords.js?v=hotel-1"></script><script src="places.js?v=hotel-1"></script><script src="model.js?v=hotel-1"></script><script src="names.js?v=hotel-1"></script><script src="base.js?v=hotel-1"></script><script src="map.js?v=hotel-1"></script><script src="app.js?v=hotel-1"></script>
+<script src="picker.js?v=hotel-1"></script><script src="expansion.js?v=hotel-1"></script><script src="stays.js?v=hotel-1"></script><script src="stayui.js?v=hotel-1"></script><script src="data.js?v=hotel-1"></script></body></html>

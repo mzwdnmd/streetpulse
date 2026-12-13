@@ -1,6 +1,7 @@
 // Loopback-only developer server. Node 20+; credentials are never written to disk.
 const http=require('node:http'), fs=require('node:fs'),path=require('node:path');
 const {brands}=require('./dist/model.js');
+const hotelBrands=require('./dist/stays.js').brands;
 const port=Number(process.env.PORT||4178);
 const rest=process.env.AMAP_WEB_SERVICE_KEY,jsKey=process.env.AMAP_JS_KEY,code=process.env.AMAP_JS_SECURITY_CODE;
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.zip':'application/zip'};
@@ -19,11 +20,11 @@ function createServer(fetcher=fetch){
      if(u.pathname==='/api/poi'){
        if(!rest)return reply(503,{});
        const region=q.get('region'),keywords=q.get('keywords'),page=q.get('page_num');
-       if(!/^([\u3400-\u9fff]{2,24}|\d{6})$/.test(region)||!brands.some(b=>b.name===keywords)||!/^[1-8]$/.test(page))return reply(400,{});
+       if(!/^([\u3400-\u9fff]{2,24}|\d{6})$/.test(region)||![...brands,...hotelBrands].some(b=>b.name===keywords)||!/^[1-8]$/.test(page))return reply(400,{});
        const p=new URLSearchParams({region,keywords,key:rest,page_num:page,page_size:25,city_limit:'true'});
        const r=await fetcher('https://restapi.amap.com/v5/place/text?'+p,{redirect:'error',signal:AbortSignal.timeout(12000)});
        const json=await r.json();
-       return reply(r.status,{status:json.status,infocode:json.infocode,info:json.info,pois:json.pois?.map(({id,name,location,adcode,address})=>({id,name,location,adcode,address}))});
+       return reply(r.status,{status:json.status,infocode:json.infocode,info:json.info,pois:json.pois?.map(({id,name,location,adcode,address,adname})=>({id,name,location,adcode,address,adname}))});
      }
      if(u.pathname.startsWith('/_AMapService/')){
        if(!code||!jsKey)return reply(503,{});
