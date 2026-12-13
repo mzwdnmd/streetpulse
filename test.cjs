@@ -180,3 +180,56 @@ test('遥感脚本只输出 WGS84 中心，结果按坐标编码匹配并检查�
  assert.throws(()=>E.parse(file,new Set(['wrong']),2025),/没有匹配/);
  assert.equal(E.evaluate(E.parse(file.replace(',.1,',',,'),new Set([id]),2025).get(id),2018).newArea,null);
 });
+
+// Exercise the production submit handler with a mock POI service and no live key.
+async function queryFixture(task,chosen=['全季酒店'],status='1',key='test-only'){
+ const calls=[],outputs=[],button={textContent:'开始查询'},dialog={open:true,addEventListener(){},removeEventListener(){}};
+ const form={isConnected:true,dataset:{},querySelector:()=>button,querySelectorAll:s=>
+   s.includes('hotelBrand')?chosen.map(value=>({value})):[button]};
+ const ui={'#dialog':dialog,'#gaodeForm':form,'#restKey':{value:key},'#progress':{style:{}},
+   '#region':{value:'350100'},'#pick':{value:'two'},'#dialog h2':{textContent:'高德'}};
+ const ctx={M,Places:P,Stays:H,S:{place:P.byCode.get('350100'),brand:new Set([0,1]),crs:'GCJ-02'},
+   location:{hostname:'mzwdnmd.github.io',protocol:'https:',search:'',hash:'#city=350100'},
+   $:s=>s.startsWith('input[')?(chosen.length?{value:chosen[0]}:null):(ui[s]??={}),
+   $$:s=>form.querySelectorAll(s),show(){},esc:String,btn:()=>'',panel(){},mobile:()=>false,
+   window:{addEventListener(){}},MapView:{resize(){}},CityUI:{choose(){},start(){}},
+   StayUI:{use:r=>outputs.push(['hotels',r.hotels.length])},URLSearchParams,AbortSignal,
+   setTimeout:f=>f(),fetch:async url=>{
+     const params=new URL(url).searchParams,name=params.get('keywords');
+     assert.equal(params.get('region'),'350100');
+     assert.equal(params.get('key'),'test-only');
+     assert.equal(button.disabled,true);
+     assert.match(ui['#progress'].textContent,/查询/);
+     calls.push(name);
+     return {ok:true,json:async()=>({status,infocode:'10001',info:'INVALID_USER_KEY',
+       pois:[{name,id:name,location:'119.30,26.08',adcode:'350102'}]})};
+   }};
+ require('node:vm').runInNewContext(require('node:fs').readFileSync(require.resolve('./dist/data.js'),'utf8'),ctx);
+ ctx.accept=r=>outputs.push(['shops',r.points.length]);
+ await ctx.amapForm(null,task);
+ await form.onsubmit({preventDefault(){}});
+ return {calls,outputs,button,progress:ui['#progress'].textContent,key:ui['#restKey'].value};
+}
+test('福州普通门店表单无酒店复选框也可以提交',async()=>{
+ const r=await queryFixture('shops',[]);
+ assert.deepEqual(r.calls,['蜜雪冰城','正新鸡排']);
+ assert.deepEqual(r.outputs,[['shops',2]]);
+});
+test('仅酒店与联合查询读取勾选品牌并分别交付结果',async()=>{
+ const hotel=await queryFixture('hotels',['汉庭酒店','锦江之星']);
+ assert.deepEqual(hotel.calls,['汉庭酒店','锦江之星']);
+ assert.deepEqual(hotel.outputs,[['hotels',2]]);
+ const both=await queryFixture('both');
+ const tea=M.brands.filter(b=>b.type==='茶饮').map(b=>b.name);
+ assert.deepEqual(both.calls,[...tea,'全季酒店']);
+ assert.deepEqual(both.outputs,[['shops',tea.length],['hotels',1]]);
+});
+test('空选酒店、服务错误均有可见反馈，不会替换样本',async()=>{
+ const missing=await queryFixture('shops',[],'1',' ');
+ assert.deepEqual(missing.calls,[]);assert.match(missing.progress,/Web 服务 Key/);
+ const empty=await queryFixture('both',[]);
+ assert.deepEqual(empty.calls,[]);assert.match(empty.progress,/酒店品牌/);
+ const api=await queryFixture('hotels',['全季酒店'],'0');
+ assert.deepEqual(api.outputs,[]);assert.match(api.progress,/10001/);
+ assert.equal(api.button.disabled,false);assert.equal(api.key,'');
+});

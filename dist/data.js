@@ -86,32 +86,50 @@ async function amapForm(candidate,task='shops'){
  const cfg=await config();if(!$('#dialog').open||!$('#dialog h2').textContent.includes('高德'))return;
  const selected=M.brands.filter(b=>S.brand.has(b.id));
  const groups=Stays.groups,tea=M.brands.filter(b=>b.type==='茶饮');
- show(heading,'<form id="gaodeForm"><div class="row"><label for="regionPreset">城市与区县</label><button type="button" id="changeRegion">选择其他城市</button></div><div class="form"><select id="regionPreset" aria-label="城市与区县">'+options.map(p=>'<option value="'+regionValue(p)+'" '+(p===place?'selected':'')+'>'+esc(p===parent?p.name+' · 全域':p.name)+'</option>').join('')+'<option value="">手动输入</option></select><input aria-label="城市名或六位区划码" id="region" required maxlength="30" placeholder="城市名或区县编码" value="'+esc(regionValue(place))+'"></div>'+
+ show(heading,'<form id="gaodeForm" novalidate><div class="row"><label for="regionPreset">城市与区县</label><button type="button" id="changeRegion">选择其他城市</button></div><div class="form"><select id="regionPreset" aria-label="城市与区县">'+options.map(p=>'<option value="'+regionValue(p)+'" '+(p===place?'selected':'')+'>'+esc(p===parent?p.name+' · 全域':p.name)+'</option>').join('')+'<option value="">手动输入</option></select><input aria-label="城市名或六位区划码" id="region" required maxlength="30" placeholder="城市名或区县编码" value="'+esc(regionValue(place))+'"></div>'+
  (stays?'<div class="hotelBrands"><p>'+(both?'先查询 '+tea.length+' 个茶饮品牌，再查询所选酒店。成功后替换当前样本。':'保留当前门店和框选范围，替换酒店图层。请确保查询同一地区。')+'</p>'+groups.map(group=>'<b>'+group+'</b><div>'+Stays.brands.filter(b=>b.group===group).map(b=>'<label><input type="checkbox" name="hotelBrand" value="'+b.name+'" '+(['全季酒店','汉庭酒店','如家酒店','锦江之星','维也纳酒店'].includes(b.name)?'checked':'')+'>'+b.name+'</label>').join('')+'</div>').join('')+'</div><p>高德提供位置，开业年需核实，扩张年代需导入遥感结果。品牌按店名推断。</p>':
  '<label>查询品牌</label><div class="form"><select id="pick"><option value="selected">当前勾选的 '+selected.length+' 个品牌</option><option value="two">仅蜜雪冰城、正新鸡排</option><option value="all">全部 '+M.brands.length+' 个品牌</option></select></div>')+
- (cfg.rest?'<div class="note">已连接本地 Web 服务代理</div>':'<label>高德 Web 服务 Key</label><div class="form"><input type="password" required autocomplete="off" id="restKey" placeholder="仅本次查询使用"></div><small>个人调试模式，浏览器将直接向高德发送 Key。公开部署请使用服务端代理。</small>')+
- '<p>查询会消耗 API 配额，关闭弹窗停止后续请求。每品牌最多 8 页、200 条，可能存在漏收、误收或已停业门店。建议优先查询区县。采用 GCJ-02 坐标。</p><button class="primary" '+(!stays&&!selected.length?'disabled':'')+'>开始查询</button></form><p id="progress" role="status"></p>'+btn('mapSetup','配置高德 Web 端底图','map'));
+ (cfg.rest?'<div class="note">已连接本地 Web 服务代理</div>':'<label for="restKey">高德 Web 服务 Key</label><div class="form"><input type="password" required autocomplete="off" id="restKey" placeholder="仅本次查询使用"></div><small>个人调试模式，浏览器将直接向高德发送 Key。公开部署请使用服务端代理。</small>')+
+ '<p>查询会消耗 API 配额，关闭弹窗停止后续请求。每品牌最多 8 页、200 条，可能存在漏收、误收或已停业门店。建议优先查询区县。采用 GCJ-02 坐标。</p><button type="submit" class="primary">开始查询</button><p id="progress" role="status" aria-live="polite"></p></form>'+btn('mapSetup','配置高德 Web 端底图','map'));
  $('#changeRegion').onclick=()=>CityUI.picker('',p=>amapForm(p,task));
- $('#mapSetup').onclick=()=>mapConfig(place);const form=$('#gaodeForm'),b=form.querySelector('.primary'),progress=$('#progress');
+ $('#mapSetup').onclick=()=>mapConfig(place,task);const form=$('#gaodeForm'),b=form.querySelector('.primary'),progress=$('#progress');
  $('#regionPreset').onchange=e=>{$('#region').value=e.target.value;$('#region').focus()};
  $('#region').oninput=()=>$('#regionPreset').value='';
- if(!stays)$('#pick').onchange=e=>b.disabled=!selected.length&&e.target.value==='selected';
+ const keyField=$('#restKey'),setup=$('#mapSetup');
+ function report(message,error=false){
+   progress.textContent=message;
+   progress.style.color=error?'#b33d16':'#007454';
+   progress.scrollIntoView?.({block:'nearest'});
+ }
  form.onsubmit=async ev=>{
    ev.preventDefault();
-   const region=$('#region').value.trim(),key=$('#restKey')?.value.trim(),chosen=$('input[name="hotelBrand"]:checked').map(i=>i.value);
-   if(stays&&!chosen.length){progress.textContent='请至少选择一个酒店品牌';return}
-   const list=stays?[...(both?tea:[]),...Stays.brands.filter(b=>chosen.includes(b.name))]:{two:M.brands.slice(0,2),all:M.brands,selected}[$('#pick').value];
-   if(!/^([\u3400-\u9fff]{2,24}|\d{6})$/.test(region)){progress.textContent='请填写中文城市名或六位区县编码';return}
-   const rows=[],hotelRows=[],limited=[],failed=[],seen=new Set();let count=0;
-   form.querySelectorAll('input,select,button').forEach(i=>i.disabled=true);$('#mapSetup').disabled=true;
+   if(b.disabled||!form.isConnected)return;
+   const rows=[],hotelRows=[],limited=[],failed=[],seen=new Set();let count=0,started=false;
    const active=()=>form.isConnected&&$('#dialog').open&&form.dataset.stop!=='1';
-   const stop=()=>form.dataset.stop='1';$('#dialog').addEventListener('close',stop,{once:true});
+   const stop=()=>form.dataset.stop='1';
    try{
+     const region=$('#region').value.trim(),key=keyField?.value.trim();
+     let list;
+     if(stays){
+       const chosen=new Set(Array.from(form.querySelectorAll('input[name="hotelBrand"]:checked'),i=>i.value));
+       const hotels=Stays.brands.filter(b=>chosen.has(b.name));
+       if(!hotels.length)return report('请至少选择一个酒店品牌。',true);
+       list=both?[...tea,...hotels]:hotels;
+     }else{
+       list={two:M.brands.slice(0,2),all:M.brands,selected}[$('#pick').value];
+       if(!list?.length)return report('尚未勾选品牌，请切换查询品牌或返回地图选择。',true);
+     }
+     if(!/^([\u3400-\u9fff]{2,24}|\d{6})$/.test(region))return report('请填写中文城市名或六位区县编码。',true);
+     if(!cfg.rest&&!key)return report('请填写高德 Web 服务 Key 后再查询。',true);
+     started=true;
+     form.querySelectorAll('input,select,button').forEach(i=>i.disabled=true);
+     b.textContent='查询中…';setup.disabled=true;
+     $('#dialog').addEventListener('close',stop,{once:true});
      for(const brand of list){
        for(let page=1;page<=8;page++){
          if(count++)await new Promise(r=>setTimeout(r,650));
          if(!active())return;
-         progress.textContent='查询 '+brand.name+' · 第 '+page+' 页，已匹配 '+rows.length+' 家门店'+(stays?'、'+hotelRows.length+' 家酒店':'')+'。关闭窗口可停止。';
+         report('查询 '+brand.name+' · 第 '+page+' 页，已匹配 '+rows.length+' 家门店'+(stays?'、'+hotelRows.length+' 家酒店':'')+'。关闭窗口可停止。');
          const params=new URLSearchParams({region,keywords:brand.name,city_limit:'true',page_size:'25',page_num:page});
          let json;
          try{
@@ -146,13 +164,23 @@ async function amapForm(candidate,task='shops'){
      }
      if(active())accept(M.clean(rows),'高德样本','GCJ-02',target?.name||region,'查询 '+list.length+' 个品牌。'+(limited.length?'达到上限：'+limited.join('、')+'。':'')+'搜索结果不代表全量。',null,target);
    }catch(err){
-     if(active())progress.textContent='未替换原数据。'+(failed.length?failed.join('、')+' 查询中断。':'')+(err instanceof TypeError?'网络不可用或浏览器跨域受限，请使用本地代理。':err.message);
+     if(active()){
+       const detail=err?.name==='TimeoutError'?'请求超时，请重试。':err instanceof TypeError?
+         (failed.length?'网络不可用或浏览器跨域受限，请检查网络或使用本地代理。':'无法处理查询数据，请重试。'):
+         (err?.message||'查询失败，请重试。');
+       report('未替换原数据。'+(failed.length?failed.join('、')+' 查询中断。':'')+detail,true);
+     }
    }finally{
-     $('#dialog').removeEventListener('close',stop);form.querySelectorAll('input,select,button').forEach(i=>i.disabled=false);if($('#restKey'))$('#restKey').value='';if($('#mapSetup'))$('#mapSetup').disabled=false;
+     if(started){
+       $('#dialog').removeEventListener('close',stop);
+       form.querySelectorAll('input,select,button').forEach(i=>i.disabled=false);
+       b.textContent='开始查询';setup.disabled=false;
+       if(keyField)keyField.value='';
+     }
    }
  };
 }
-async function mapConfig(returnPlace){
+async function mapConfig(returnPlace,returnTask='shops'){
  if (location.protocol==='https:'&&!location.hostname.endsWith('.github.io'))return amapForm();
  const cfg=await config();
  show('高德 Web 端底图','<p>地图会按当前城市定位。WGS84 数据仅在显示时近似转换，导出仍使用原始坐标。</p><form id="jsConfig">'+(cfg.jsKey?'<div class="note">本地代理已配置 Web 端 Key 和安全密钥。</div>':'<div class="form"><input type="password" required autocomplete="off" placeholder="Web 端 Key"></div><div class="form"><input type="password" required autocomplete="off" placeholder="Web 端安全密钥"></div><p>仅限个人调试，本页内存临时使用。公开部署应使用服务端代理。</p>')+'<button class="primary">加载高德地图</button></form><p id="mapError"></p>');
@@ -169,7 +197,7 @@ async function mapConfig(returnPlace){
      }
      if(!window.amapReady)window.amapReady=new AMap.Map('amap',{zoom:13,center:(p=>[p.lng,p.lat])(Places.convert(MapView.center(),S.crs,'GCJ-02')),viewMode:'2D',animateEnable:false,resizeEnable:true,dragEnable:false,zoomEnable:false});
      if(form.isConnected&&$('#dialog').open){
-       if(returnPlace!==undefined){await amapForm(returnPlace);if($('#progress'))$('#progress').textContent='已配置高德底图，查询成功后自动切换。'}
+       if(returnPlace!==undefined){await amapForm(returnPlace,returnTask);if($('#progress'))$('#progress').textContent='已配置高德底图，查询成功后自动切换。'}
        else{close();MapView.setBase('amap')}
      }
    }catch{if(form.isConnected)$('#mapError').textContent='加载失败，请检查网络、Web 端密钥和域名白名单。'}
